@@ -1,0 +1,939 @@
+\documentclass[UTF8,12pt,openany]{ctexrep}
+
+\usepackage[a4paper,top=2.8cm,bottom=2.6cm,left=3.0cm,right=2.6cm]{geometry}
+\usepackage{setspace}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage{graphicx,float,caption,subcaption}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\definecolor{mainblue}{RGB}{65,105,180}
+\definecolor{metared}{RGB}{210,75,70}
+\definecolor{softgreen}{RGB}{90,160,130}
+\definecolor{softgray}{RGB}{150,150,150}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=mainblue,
+  urlcolor=mainblue,
+  pdftitle={面向未见物体的机器人触觉少样本适应研究},
+  pdfauthor={Jing Mu}
+}
+\captionsetup{font=small,labelsep=quad}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0pt}
+\onehalfspacing
+\setcounter{tocdepth}{2}
+\renewcommand{\bibname}{参考文献}
+
+\newcommand{\todo}[1]{\textcolor{red}{[待补充：#1]}}
+\newcommand{\method}{Pretrain-Reptile}
+
+\begin{document}
+
+%==================== 封面 ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  {\zihao{1}\bfseries 硕士学位论文（初稿）\par}
+  \vspace{2.2cm}
+  {\zihao{2}\bfseries 面向未见物体的机器人触觉少样本适应研究\par}
+  \vspace{0.7cm}
+  {\zihao{3}\bfseries ——基于监督预训练与Reptile元学习\par}
+  \vfill
+  \begin{tabular}{>{\bfseries}rl}
+    作者： & Jing Mu\\[0.6em]
+    学院： & \todo{学院名称}\\[0.6em]
+    专业： & \todo{专业名称}\\[0.6em]
+    学号： & \todo{学号}\\[0.6em]
+    指导教师： & \todo{导师姓名与职称}
+  \end{tabular}
+  \vfill
+  {\zihao{4} 上海财经大学\par}
+  \vspace{0.5cm}
+  {\zihao{4} 2026年11月\par}
+\end{titlepage}
+
+\pagenumbering{Roman}
+
+%==================== 中文摘要 ====================
+\chapter*{摘\quad 要}
+\addcontentsline{toc}{chapter}{摘要}
+
+机器人在非结构化环境中执行操作任务时，常需要在视觉受限或遮挡条件下依靠触觉理解接触对象。然而，真实机器人触觉数据采集成本较高，新物体通常只能提供少量交互轨迹，传统依赖大规模同分布训练数据的监督学习方法难以快速建立可靠模型。针对这一问题，本文研究面向未见物体的机器人触觉少样本适应，重点考察机器人能否将在已知物体上获得的触觉经验迁移到新物体，并利用1条、2条或5条触觉轨迹完成快速适应。
+
+本文基于TUM-ICS发布的Hide-and-Seek（HAS）真实机器人触觉数据开展研究。首先，对数据集进行轨迹级审计，以完整机器人交互轨迹作为独立样本，将同一物理物体的不同重量变体归入同一组，并按物理物体进行严格的五折隔离，从而避免同一物体跨越元训练集与元测试集。其次，从44通道压力信号中提取均值、标准差、最大值、分位数、接触比例及轨迹阶段变化等309维结构特征，同时构建$64\times44$时序表示用于动态模型消融。再次，提出一种监督预训练与shot-specific Reptile相结合的参数级少样本适应方法：模型先在已知物体上学习稳定的触觉表征，再通过按shot数分别组织的Reptile元任务学习易于快速更新的参数初始化，最后在未见物体support set上执行少量梯度步骤完成适应。
+
+实验采用5-way 1-shot、2-shot和5-shot协议，使用5个物理物体折、3个训练随机种子，并在每折每个种子上评估100个episode。结果表明，从零开始训练的Reptile仅取得约30\%的准确率，说明监督预训练是当前触觉任务中元学习有效的重要前提。监督预训练后的Reptile分别取得54.47\%、61.22\%和66.49\%的准确率，相比增加相同梯度更新步数的监督微调方法分别提高6.77、8.20和10.90个百分点，且在全部5个物理物体折上均获得提升。空间结构消融进一步显示，将44通道压力信号进行空间池化后，MetaBaseline性能下降18.77至26.86个百分点，表明分布式触觉空间结构是新物体适应的重要信息来源。与此同时，Prototype类方法在部分设置下仍具有更高的绝对准确率，说明参数级适应与度量式适应具有不同优势。
+
+本文结果说明，触觉少样本适应不能简单依赖从零元训练；监督预训练提供稳定表征，Reptile则进一步学习与少样本更新过程匹配的参数初始化。该研究为机器人在有限触觉经验下理解未见物体提供了可复现的实验协议和方法依据。
+
+\noindent\textbf{关键词：}机器人触觉；少样本学习；元学习；Reptile；未见物体；快速适应
+
+%==================== 英文摘要 ====================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Robots operating in unstructured environments often need to understand contacted objects through tactile sensing when visual observations are unavailable or unreliable. Collecting tactile data on physical robots is expensive, and only a few interaction trajectories may be available for a newly encountered object. This thesis investigates few-shot tactile adaptation to unseen objects, asking whether tactile experience acquired from known objects can be transferred to a novel object using only one, two, or five tactile trajectories.
+
+Experiments are conducted on the TUM-ICS Hide-and-Seek dataset collected with a real tactile robot. Complete interaction trajectories are treated as independent samples. Weight variants of the same physical object are grouped together, and all outer splits are constructed at the physical-object level to prevent object leakage between meta-training and meta-testing. A 309-dimensional structural representation is extracted from 44 pressure channels, including channel-wise statistics, contact ratios, quantiles, and coarse trajectory-stage variations. A resampled $64\times44$ temporal representation is additionally constructed for temporal ablations. The proposed method combines supervised representation pre-training with shot-specific Reptile meta-learning. Supervised pre-training first provides a stable tactile representation, after which Reptile learns an initialization that can be updated efficiently from a small support set of an unseen object.
+
+Evaluation follows a 5-way 1/2/5-shot protocol with five physical-object folds, three training seeds, and 100 episodes for every fold-seed pair. Reptile trained from scratch achieves only about 30\% accuracy, demonstrating that supervised pre-training is essential in the current setting. Pre-trained Reptile reaches 54.47\%, 61.22\%, and 66.49\% accuracy in the 1-shot, 2-shot, and 5-shot settings, respectively. It outperforms an update-matched supervised fine-tuning baseline by 6.77, 8.20, and 10.90 percentage points, with improvements observed in all five folds. Spatial ablation further shows that pooling the 44 tactile channels reduces MetaBaseline accuracy by 18.77--26.86 percentage points, confirming the importance of distributed tactile structure. Prototype-based methods retain higher absolute accuracy in some settings, indicating complementary strengths between metric-based inference and parameter-level adaptation.
+
+These results show that successful tactile meta-learning requires a stable representation learned from known objects, while Reptile contributes a task-organized initialization for fast parameter adaptation. The study provides a reproducible benchmark and empirical evidence for few-shot tactile adaptation to unseen physical objects.
+
+\noindent\textbf{Keywords:} robot tactile perception; few-shot learning; meta-learning; Reptile; unseen objects; fast adaptation
+
+\clearpage
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+%==================== 第一章 ====================
+\chapter{绪论}
+
+\section{研究背景与意义}
+
+触觉是机器人理解接触状态、材料属性、形状约束和受力变化的重要感知通道。在遮挡、弱光、透明物体或视野之外的接触场景中，视觉信息可能不完整，而触觉能够直接反映机器人与环境之间的物理交互。随着分布式电子皮肤、视触觉传感器和多模态力觉系统的发展，机器人可以获得比传统二值接触信号更丰富的空间压力与时序变化信息\cite{kappassov2015,luo2017}。
+
+现有触觉识别研究通常建立在闭集监督学习假设之上，即训练和测试共享固定物体类别，且每个类别具有较多标注数据。该设定适合验证传感器与网络的识别能力，但与机器人实际部署存在差异：机器人进入新环境后会接触训练阶段从未出现的物体，而重新采集大规模数据并训练专用分类器往往不可行。因而，机器人需要从已有物体交互中学习可迁移经验，并利用极少的新物体触觉样本快速调整感知模型。
+
+少样本学习与元学习为上述问题提供了可行框架。少样本学习以support set提供少量标注样本，并在独立query set上评价新任务泛化能力；元学习进一步通过大量训练任务学习适应机制，使模型面对新任务时能够通过少量样本和少量更新完成迁移\cite{finn2017,nichol2018}。不过，元学习在触觉领域是否真正优于普通监督迁移并非先验结论。触觉数据的样本量、任务多样性和传感器噪声可能限制从零元训练，而额外训练步数也可能被误判为元学习收益。因此，需要严格的物理物体划分、等计算量对照和机制消融。
+
+本文以真实机器人压力触觉数据为基础，研究面向未见物体的少样本适应。研究的价值包括：第一，将研究目标从闭集物体分类推进到未见物体快速适应；第二，通过物理物体级隔离避免重量变体造成的数据泄漏；第三，区分监督表征、度量式适应与参数级元适应的作用；第四，为未来从触觉感知适应扩展到操作策略适应提供实验基础。
+
+从机器人系统的角度看，“识别一个已知标签”与“适应一个未见对象”并不是同一问题。闭集分类器假设部署阶段的类别集合已经确定，训练数据能够覆盖各类别的典型变化；少样本适应则承认部署环境持续出现新物体，机器人必须在保持既有经验的同时，利用少量新交互建立局部决策边界。后者更接近家庭服务、仓储分拣和柔性制造中的开放环境。尤其对于触觉而言，每次样本都意味着真实接触、运动执行和传感记录，其采集成本高于从互联网获取视觉图像，因此“用少量接触获得可用模型”具有直接工程意义。
+
+本文同时强调，少样本适应的价值不能由大量随机episode自动证明。episode只是对有限物理物体和有限轨迹的重组；如果划分单位、support/query独立性或训练预算控制不严格，模型可能记住物体身份、重复使用同一轨迹，或者仅因获得更多梯度步骤而取得表面优势。因而，本研究不仅比较算法准确率，还把数据审计、物理对象隔离、计算预算匹配和不确定性分析视为方法的一部分。这种从数据到推断单位的完整设计，是将少样本学习用于机器人触觉时不可省略的前提。
+
+\section{研究问题}
+
+本文将研究问题定义为：给定已知物体集合上的机器人触觉轨迹，如何学习一个能够利用未见物体少量support样本完成快速适应的模型？围绕该问题提出以下具体研究问题：
+
+\begin{enumerate}[label=RQ\arabic*：,leftmargin=4em]
+  \item 公开机器人触觉数据能否构造严格的未见物体少样本episode？
+  \item 元学习是否优于普通监督预训练后的直接微调？
+  \item 监督预训练是否是Reptile在触觉任务中有效的必要条件？
+  \item 触觉传感器的44通道空间结构是否对新物体适应具有实质作用？
+  \item 显式时序模型能否在轨迹统计表征之上提供额外收益？
+\end{enumerate}
+
+本文所称“机器人少样本适应”限定为触觉感知模型对未见物体类别的适应，而非机器人控制策略或操作动作的在线更新。该边界有助于保证研究问题与数据标签、模型输出和实验指标一致。
+
+\section{相关研究现状与不足}
+
+近年来，机器人触觉研究已覆盖物体识别、材料判断、滑移检测、抓取稳定性与接触定位等任务。Hide-and-Seek工作进一步展示了视觉受限条件下基于分布式皮肤信号进行物体与重量识别的可能性，并发布了大规模真实机器人触觉数据\cite{fu2026}。然而，其主要评价仍是固定标签空间上的监督分类与在线检索，未直接研究对训练阶段完全不可见物体的少样本参数适应。
+
+在少样本学习领域，Prototypical Networks通过计算support embedding的类中心进行分类\cite{snell2017}；MAML通过双层优化学习易于微调的参数初始化\cite{finn2017}；Reptile以一阶参数插值近似元优化，降低了实现与计算复杂度\cite{nichol2018}；Meta-Baseline则强调先进行全类别监督预训练，再开展episode式度量训练\cite{chen2021}。这些方法主要在视觉基准上验证，直接迁移到真实触觉数据可能受到任务数量不足、物理类别相关性和传感器漂移影响。
+
+从任务形式看，已有触觉研究大体可以分为闭集识别、跨域迁移和在线适应三类。闭集识别关注训练标签内的泛化，适合比较传感器和编码器；跨域迁移关注不同用户、不同采集条件或不同硬件之间的分布偏移；在线适应则要求模型利用部署阶段新获得的数据改变预测。本文位于第三类，但把范围限定为新物体类别的感知适应。与普通域适应不同，元测试support带有episode内类别标签，目标不是让整体分布不可区分，而是快速建立当前5个新物体之间的决策边界。
+
+从适应机制看，Prototype不更新编码器参数，优势是稳定且计算简单；MAML、FOMAML和Reptile允许参数更新，更适合研究“模型是否学会如何微调”；监督微调则是必须保留的非元学习参照。许多元学习实验只与随机初始化或训练量较少的微调比较，容易把良好预训练、更多梯度步数和元目标的影响混在一起。本文通过等更新量监督控制与监督Prototype强基线，把“参数级适应收益”和“绝对识别性能”分开报告。
+
+表\ref{tab:researchgap}从研究单位、测试任务和主要局限三个方面概括本文与相邻范式的区别。该表并不声称此前完全没有触觉少样本研究，而是说明在本文使用的HAS数据和严格物理物体隔离协议下，尚需系统验证监督预训练、任务级元训练与空间触觉结构的相对作用。
+
+\begin{table}[H]
+  \centering
+  \caption{相邻研究范式与本文关注点比较}
+  \label{tab:researchgap}
+  \begin{tabularx}{\textwidth}{p{2.8cm}p{2.8cm}p{3cm}X}
+    \toprule
+    范式 & 训练/测试关系 & support作用 & 与本文问题的差异\\
+    \midrule
+    闭集触觉分类 & 类别集合相同 & 通常无独立support & 不能评价完全未见物体\\
+    监督迁移学习 & 预训练类别与新类不同 & 用于普通微调 & 未显式学习任务级更新结构\\
+    Prototype少样本 & 新类episode & 估计embedding类中心 & 不改变编码器参数\\
+    从零优化式元学习 & 新类episode & 驱动参数内循环 & 小规模触觉任务上表征可能不足\\
+    本文Pretrain-Reptile & 物理物体级隔离 & 5步更新预训练初始化 & 同时检验预训练、元组织和空间结构\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+综上，现有研究存在三项与本文直接相关的不足：其一，训练测试划分经常没有以物理物体为最小隔离单位；其二，元学习方法常与训练量较少的监督基线比较，难以排除计算预算差异；其三，模型性能提升很少结合触觉空间结构消融进行解释。本文围绕这些不足设计实验。
+
+\section{研究内容与主要贡献}
+
+本文的主要工作包括：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 对HAS数据进行轨迹级审计，将帧级数据重组为完整交互轨迹，并构建物理物体隔离的五折少样本协议；
+  \item 从44通道压力信号提取309维触觉结构特征，同时构建固定长度时序表示；
+  \item 提出监督预训练与shot-specific Reptile结合的参数级适应方法，并与监督微调、Prototype、ProtoNet和MetaBaseline比较；
+  \item 设置增加相同梯度更新步数的强监督控制，检验收益是否来自元任务组织；
+  \item 通过空间池化、从零Reptile、时序CNN和融合模型分析方法成立条件与局限。
+\end{enumerate}
+
+本文贡献不在于宣称Reptile在所有设置下达到最高识别率，而在于证明：当采用监督预训练获得稳定触觉表征后，shot-specific Reptile能够学习对新物体support样本更敏感的参数初始化，并在严格的参数微调对照中取得稳定收益。
+
+\section{研究边界与技术路线}
+
+本文研究对象是机器人触觉\textbf{感知模型}的少样本适应。输入为机器人与物体交互过程中记录的44通道压力轨迹，输出为当前5-way episode中的物体类别。所谓“未见物体”，是指该物理物体及其所有重量变体均未参与当前外层折的监督预训练、元训练、标准化参数估计或超参数选择。元测试阶段允许模型读取该物体的1、2或5条标注support轨迹，并在独立query轨迹上评价。本文不把这一任务扩展解释为控制策略在线适应，也不声称已经完成真实部署中的主动探索。
+
+研究技术路线如图\ref{fig:route}所示。首先从公开数据的帧级记录恢复完整交互轨迹，并依据元数据将物体--重量标签归并为物理对象；其次构造统计表征和时序表征，验证触觉空间结构是否包含可迁移信息；再次在物理物体隔离的外层折上完成监督预训练、episode元训练和测试时适应；最后通过强监督基线、度量式方法、空间消融和动态编码器对比，分别检验“是否能够适应”“收益是否来自元学习组织”和“模型依赖何种触觉信息”。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/research_route.png}
+  \caption{本文研究技术路线}
+  \label{fig:route}
+\end{figure}
+
+该路线体现两个原则。其一，模型实验必须建立在可审计的数据单位之上。帧不是独立样本，同一条交互轨迹中的连续压力读数具有强相关性；物体的不同重量标签也不能被当作彼此独立的新物体。其二，元学习结论必须相对于合适基线成立。本文既设置普通监督微调，也设置额外监督梯度步数与Reptile内层更新总数一致的强控制，并保留Prototype与MetaBaseline作为高性能参照，从而避免只选择有利于主方法的比较对象。
+
+\section{论文结构}
+
+全文共六章。第一章介绍研究背景、研究问题、贡献、边界与技术路线；第二章说明机器人触觉、少样本学习、迁移学习与优化式元学习的理论基础；第三章专门介绍HAS数据审计、轨迹表征以及物理物体级episode构造；第四章给出监督预训练、shot-specific Reptile和对照方法；第五章介绍实验协议并分析主要结果、消融与有效性威胁；第六章总结研究结论并讨论未来工作。
+
+%==================== 第二章 ====================
+\chapter{相关理论与方法}
+
+\section{机器人触觉感知}
+
+机器人触觉传感器通过测量接触压力、剪切力、距离、振动或表面形变，将局部物理交互转换为可计算信号。与单点力传感器相比，分布式触觉皮肤能够保留接触位置和受力分布，因此同一总力在不同物体形状、接触姿态与滑动状态下可能产生不同空间模式。触觉轨迹还具有明显时序性：接近、初始接触、持续推动和离开阶段所反映的物理过程不同。
+
+设一条触觉轨迹为
+\begin{equation}
+  \mathbf{X}=\{\mathbf{x}_t\}_{t=1}^{T},\qquad \mathbf{x}_t\in\mathbb{R}^{C},
+\end{equation}
+其中$T$为轨迹长度，$C=44$为本文使用的压力通道数。触觉学习模型可以直接对$T\times C$序列编码，也可以先计算具有物理意义的统计量。考虑到公开数据中轨迹长度不一、物体数有限，本文同时研究统计表征和时序表征。
+
+\subsection{触觉信号的空间性与时序性}
+
+分布式触觉与普通低维力传感的主要差别，在于多个通道共同刻画接触在机器人表面的展开方式。设$\mathbf{x}_t=[x_{t,1},\ldots,x_{t,C}]^\mathsf{T}$，则总压力$\sum_c x_{t,c}$只能描述整体受力水平，通道之间的相对大小还反映接触位置、物体曲率、机器人姿态以及受力传播路径。两个物体即使产生相近总压力，也可能在局部通道上形成完全不同的响应模式。因此，把44个通道提前平均会丢失可能用于区分新物体的重要空间信息。
+
+时序维度反映交互过程。机器人接近物体时多数通道处于基线；接触建立后局部通道快速上升；推动、挤压或滑动过程中接触区域和压力幅度继续变化；交互结束时信号逐步回落。理想模型应当同时利用空间分布和动态变化。然而，真实轨迹长度、速度和接触时刻并不完全对齐，直接使用序列网络会增加估计难度。基于此，本文将通道统计表示作为主方案，把固定长度时序卷积作为消融，用实验证据而非先验偏好判断动态网络是否带来额外收益。
+
+\subsection{轨迹级样本与独立性}
+
+机器人触觉数据通常以高频帧连续记录，但相邻帧共享同一次动作、同一物体和相近接触状态。若把每帧都当作独立样本，再随机划分训练集和测试集，模型可能在测试中看到同一轨迹的相邻片段，得到严重乐观的结果。本文将一条完整交互轨迹作为最小样本单位；轨迹内部的所有帧只能整体进入一个集合。更进一步，元学习的外层独立单位是物理物体，而不是轨迹或episode。大量episode可以降低条件采样的蒙特卡洛误差，却不能增加独立物体数量。这一区分贯穿后续置信区间和局限性讨论。
+
+\section{少样本任务定义}
+
+一个$N$-way $K$-shot任务包含$N$个类别，每个类别在support set中提供$K$个样本。记任务$\tau$的support与query集合分别为$\mathcal{S}_{\tau}$和$\mathcal{Q}_{\tau}$。模型只能使用$\mathcal{S}_{\tau}$完成类别表征或参数更新，并在$\mathcal{Q}_{\tau}$上评价泛化性能。本文固定$N=5$，并令$K\in\{1,2,5\}$。
+
+少样本评价的关键不是episode数量本身，而是新任务是否真正独立于训练任务。如果同一物理物体的重量变体同时出现在元训练和元测试中，模型可能利用物体固有形状或传感器模式，从而高估对未见物体的适应能力。因此，本文以物理物体而非标签字符串作为外层划分单位。
+
+对于一个测试episode，设类别集合为$\mathcal{C}_{\tau}$，且$|\mathcal{C}_{\tau}|=N$。support和query分别写为
+\begin{equation}
+  \mathcal{S}_{\tau}=\bigcup_{c\in\mathcal{C}_{\tau}}\{(\mathbf{x}_{c,i},c)\}_{i=1}^{K},\qquad
+  \mathcal{Q}_{\tau}=\bigcup_{c\in\mathcal{C}_{\tau}}\{(\mathbf{x}^{q}_{c,j},c)\}_{j=1}^{M}.
+\end{equation}
+本文令$N=5$、$M=5$，即每个episode包含$5K$条support轨迹和25条query轨迹。support来自外层测试物体的官方训练部分，query来自官方测试部分。这样既允许模型接触新物体的少量标注样本，又确保评价轨迹没有参与该episode的适应。
+
+shot数表达的是每个类别可用的完整轨迹数量。1-shot任务只有5条support轨迹，模型参数更新的方差很大；2-shot提供10条；5-shot提供25条，能够更稳定地估计类别方向。由于不同shot条件的信息量和适宜学习率可能不同，本文采用shot-specific Reptile，分别学习三个初始化，而不假设一个元模型在所有支持规模下都最优。
+
+\section{迁移学习、度量学习与元学习的关系}
+
+监督迁移学习首先在已知类别上训练编码器，再在新类别support上建立分类头或微调参数。其优势是能够充分利用所有训练轨迹学习稳定表示，缺点是训练目标没有显式模拟“只有$K$个样本时如何更新”。度量式少样本学习将适应过程简化为embedding空间中的距离比较，通常参数方差较小；优化式元学习则直接把少量梯度更新纳入训练目标，目标是获得易于微调的初始化。
+
+三类方法并非互斥。Meta-Baseline把监督预训练与episode式度量训练结合；本文的Pretrain-Reptile则把监督预训练与优化式元训练结合。共同思想是先解决“表征是否有用”，再解决“表征如何面向少样本任务组织”。在物体数有限的机器人数据上，这种分阶段设计往往比从随机参数同时学习表征和适应规则更稳健。表\ref{tab:methodrelation}概括本文比较方法回答的不同问题。
+
+\begin{table}[H]
+  \centering
+  \caption{本文主要学习范式及其适应方式}
+  \label{tab:methodrelation}
+  \begin{tabularx}{\textwidth}{p{2.8cm}p{3.2cm}X}
+    \toprule
+    方法范式 & 测试时如何利用support & 在本文中承担的作用\\
+    \midrule
+    监督表征+Prototype & 计算每类support embedding均值，不更新编码器 & 高准确率、低方差的性能参照\\
+    监督预训练+微调 & 在support上更新参数 & 普通迁移学习基线\\
+    MetaBaseline & 先监督预训练，再按episode优化度量空间 & 度量式元学习参照\\
+    从零Reptile & 从随机参数学习可快速更新的初始化 & 检验纯元学习是否足够\\
+    Pretrain-Reptile & 从监督参数出发进行任务级元更新 & 本文重点研究的参数级适应方法\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{度量式元学习}
+
+Prototypical Networks将样本映射到embedding空间，并以每个类别support embedding的均值作为原型：
+\begin{equation}
+  \mathbf{c}_k=\frac{1}{|\mathcal{S}_k|}\sum_{(\mathbf{x}_i,y_i)\in\mathcal{S}_k}f_{\theta}(\mathbf{x}_i).
+\end{equation}
+query样本根据其embedding到各原型的距离进行分类。该方法不在测试时更新网络参数，因而在极少样本条件下较稳定。Meta-Baseline进一步指出，先进行全类别监督预训练，再围绕测试度量开展episode训练，往往比完全从零的episode训练更可靠\cite{chen2021}。这一观察与本文触觉实验中“预训练先于元学习”的设计一致。
+
+\section{优化式元学习与Reptile}
+
+MAML寻找一个参数初始化$\theta$，使模型在新任务上经过少量梯度更新后能够获得较低query损失。任务$\tau$的一步内层更新可写为
+\begin{equation}
+  \theta'_{\tau}=\theta-\alpha\nabla_{\theta}\mathcal{L}_{\mathcal{S}_{\tau}}(\theta),
+\end{equation}
+外层目标为最小化$\mathcal{L}_{\mathcal{Q}_{\tau}}(\theta'_{\tau})$。完整MAML需要通过内层更新计算高阶梯度，计算和实现成本较高。
+
+Reptile采用一阶近似。对任务$\tau$从$\theta$出发执行若干步普通优化得到$\widetilde{\theta}_{\tau}$，再执行
+\begin{equation}
+  \theta\leftarrow\theta+\epsilon(\widetilde{\theta}_{\tau}-\theta),
+  \label{eq:reptile}
+\end{equation}
+其中$\epsilon$为元步长。尽管更新形式简单，多任务重复采样会推动模型靠近多个任务均可快速到达的参数区域。本文选择Reptile，一方面因为其直接对应“少量梯度步骤快速适应”的研究立意，另一方面因为它无需二阶梯度，适合在物体任务数有限的触觉数据上进行多折重复实验。
+
+从实现角度看，Reptile每次只需要复制当前参数、执行普通SGD并计算参数差值，不需要保存完整高阶计算图。因此，在相同GPU条件下可以较低成本地重复多个外层折和随机种子。与FOMAML相比，Reptile不显式使用独立query损失计算元梯度，而是依赖同一任务内多步更新所形成的参数方向。该简化降低了计算复杂度，但也意味着其效果更依赖任务采样、内层步数和support质量，不能假设一定优于监督预训练。
+
+\section{少样本实验的评价原则}
+
+\subsection{对象隔离与信息泄漏}
+
+少样本实验至少存在三种泄漏风险。第一种是样本泄漏，即同一轨迹或其连续帧同时进入support与query；第二种是对象泄漏，即同一物理物体的不同重量或标签变体跨越元训练与元测试；第三种是统计泄漏，即使用测试物体计算特征标准化、PCA或特征选择参数。本文分别通过轨迹级样本、物理物体分组和折内训练统计量解决这些问题。
+
+\subsection{比较预算与适应预算}
+
+若元学习方法比监督基线多执行数千次梯度更新，性能差异可能来自训练量而非任务组织。因此本文同时报告普通监督微调与等梯度步数监督微调。后者在基础预训练后额外执行5,000个监督更新，与Reptile的1,000个元任务乘5个内层步骤相匹配。测试时，所有参数级方法都执行相同的5步support更新，使比较集中在初始化质量而非适应步数。
+
+\subsection{统计单位与不确定性}
+
+本文每个shot生成1,500个测试episode，但这些episode由33个物理物体反复组合而来。若直接把1,500个准确率视为独立观察，标准误会被显著低估。因此实验先在每个外层物体折内聚合episode与训练种子，再以5个物体折为重采样单位计算描述性bootstrap区间。该区间反映不同物体组之间的稳定性，而不是宣称拥有1,500个独立实验对象。
+
+\section{本章小结}
+
+度量式方法通过support类中心完成稳健推断，优化式方法则显式学习可快速更新的参数初始化。二者回答的问题不同：前者关注embedding空间中的新类分离，后者关注少量样本驱动的模型参数变化。本文在统一物体划分下同时评价两类方法，并将Reptile与具有相同测试微调过程的监督基线进行重点比较。
+
+%==================== 第三章 ====================
+\chapter{触觉数据审计与元学习任务构建}
+
+\section{数据来源与版本固定}
+
+本文使用TUM-ICS公开的Tactile Hide-and-Seek（HAS）机器人触觉数据\cite{fu2026}。该数据来自真实机器人在触觉反馈条件下与不同物体进行交互的过程，包含分布式压力记录、轨迹标识、物体标签、重量变体以及官方训练、验证和测试划分。与人类佩戴触觉手套采集的数据相比，HAS的优势在于传感信号直接来自机器人本体，因而更符合本文“机器人少样本适应”的研究立意；同时，数据量足以支持物体级外层划分和多个训练随机种子。
+
+为了保证实验可以复核，本文固定公开数据版本为提交哈希
+\texttt{4fd8e7e91b0b3ccca8306cc9f07657af19f73ddf}。所有轨迹索引、特征文件、模型结果和论文图表均对应这一版本。版本固定非常重要：公开数据仓库可能更新元数据、纠正标签或改变文件切分，如果只记录下载日期而不记录内容版本，后续复现实验时可能得到不同样本数。本文还为主要结果文件保存校验清单，用于检查中间产物是否在实验过程中被意外覆盖。
+
+HAS原始公开划分的目标是固定标签空间上的监督学习，并不直接等价于未见物体元测试。官方训练和测试部分都可能包含相同物理对象的不同轨迹，因此本文保留官方划分用于构造新物体内部的support/query隔离，但额外在其外部建立物理物体五折划分：当前测试折中的物体从监督预训练和元训练中完全移除。这样形成“外层对象不可见、内层轨迹独立”的双层协议。
+
+\section{从帧级记录到轨迹级样本}
+
+\subsection{数据层级}
+
+原始数据共包含1,120,116行帧记录。帧是传感器在某一时刻的读数，不应被直接视为独立的少样本示例。本文根据episode索引、数据划分和标签一致性恢复4,314条完整机器人交互轨迹。每条轨迹包含长度可变的44通道压力序列，以及一个物体--重量标签和对应的物理物体身份。数据层级如表\ref{tab:datahierarchy}所示。
+
+\begin{table}[H]
+  \centering
+  \caption{HAS数据在本文中的层级与统计单位}
+  \label{tab:datahierarchy}
+  \begin{tabularx}{\textwidth}{p{2.4cm}p{2.7cm}p{2.4cm}X}
+    \toprule
+    层级 & 数量或维度 & 本文用途 & 独立性说明\\
+    \midrule
+    压力帧 & 1,120,116行 & 构成轨迹内部时序 & 相邻帧高度相关，不作为独立样本\\
+    完整轨迹 & 4,314条 & 特征提取与support/query采样 & 最小输入样本，不能拆分到不同集合\\
+    有效正轨迹 & 4,192条 & 主实验数据 & 排除122条negative轨迹\\
+    物体--重量标签 & 61个 & 保留原始标签信息 & 同一物体的重量变体不能跨折\\
+    物理物体 & 33个 & 外层划分与统计推断 & 元测试不可见任务的基本单位\\
+    压力通道 & 每帧44维 & 空间触觉结构 & 通道平均只用于消融\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+数据清洗过程不是按照模型表现选择样本，而是依据预先定义的轨迹完整性和标签规则执行。4,314条轨迹中有122条标记为negative，它们不对应本文需要识别的有效物体交互，因此从主分类实验中移除，得到4,192条正样本轨迹。所有33个物理物体在清洗后仍有足够样本，单个物体的轨迹数范围为65至255，中位数为90。这一分布说明数据并非完全均衡，但每个物体都远高于5-shot support加独立query的最低需求。
+
+\subsection{审计漏斗与可行性}
+
+图\ref{fig:datafunnel}展示数据从帧级记录到元学习任务的审计漏斗。最左侧的大量帧首先按episode边界归并；随后排除negative轨迹；再把61个物体--重量标签归并为33个物理物体；最后以物理物体为单位构造五折任务。每一次数量减少都对应明确的语义变化，而不是模型驱动的筛选。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/data_audit_funnel.png}
+  \caption{从原始压力帧到未见物体episode的数据审计漏斗}
+  \label{fig:datafunnel}
+\end{figure}
+
+数量可行并不自动等同于学习可行。某个物体拥有足够轨迹，只能说明可以抽取support和query，不能保证少量support一定包含超越已知物体经验的新信息。因此，本文在数据审计后仍设置简单Prototype、监督迁移和空间池化等基线。如果只凭“可以采样很多episode”便认定元学习有效，就会把组合数量误当成任务多样性。
+
+\section{触觉轨迹结构表征}
+
+\subsection{309维统计表征}
+
+设第$c$个压力通道在一条长度为$T$的轨迹上为$\{x_{t,c}\}_{t=1}^{T}$。本文对每个通道计算均值、标准差、最大值、90\%分位数、正压力比例、前半段均值和后半段均值，共7项统计量；再加入对数轨迹长度，形成$44\times7+1=309$维表示。各统计量的作用如下。
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{均值}描述整个交互期间的平均受力水平；
+  \item \textbf{标准差}描述接触过程中的压力波动；
+  \item \textbf{最大值}保留局部峰值，避免均值掩盖短时强接触；
+  \item \textbf{90\%分位数}提供比最大值更稳健的高压力摘要；
+  \item \textbf{正压力比例}近似反映该传感区域参与接触的时间覆盖；
+  \item \textbf{前、后半段均值}保留粗粒度阶段变化，区分压力上升、保持或回落；
+  \item \textbf{对数轨迹长度}补充交互持续时间信息，同时减弱长尾影响。
+\end{enumerate}
+
+图\ref{fig:featurebuild}以一条轨迹为例说明表征构建。与简单全局统计不同，本文在每个通道上分别计算7项指标，因而保留了通道之间的空间差异。只有在空间消融中，才先对44通道求平均并保留整体统计量。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/feature_construction.png}
+  \caption{44通道触觉轨迹的309维结构表征构建过程}
+  \label{fig:featurebuild}
+\end{figure}
+
+\subsection{固定长度动态表征}
+
+统计表征具有维度低、对轨迹长度变化稳健、容易解释等优点，但无法完整保留压力变化顺序。为了检验动态信息，本文将每条轨迹在归一化时间轴上进行线性重采样，得到$64\times44$张量。64表示统一时间位置，44表示压力通道。该操作使不同长度轨迹能够进入同一批次，同时避免简单截断丢弃尾部信号。
+
+重采样也会引入限制。它默认不同轨迹的相对进程可比较，但机器人实际接触时刻未必在相同相对位置；较短轨迹被插值后可能产生平滑，较长轨迹则被压缩。因此，时序CNN的结果只用于回答“当前基础动态编码器是否优于结构统计”，不能被解释为动态信息本身没有价值。后续研究仍可使用接触事件对齐、多尺度卷积或显式阶段分割改进。
+
+\subsection{折内标准化}
+
+所有特征处理都在外层折内拟合。对第$f$折，标准化均值$\bm{\mu}^{(f)}$和标准差$\bm{\sigma}^{(f)}$只由该折的元训练物体计算；PCA、通道方差或其他数据依赖变换同样不得读取测试物体。测试support和query使用相同训练统计量变换，不利用整个测试折重新归一化。这一规则使测试阶段真正模拟“已有模型遇到新物体”的场景，而不是先窥视所有新物体分布再适应。
+
+\section{物理物体级外层划分}
+
+原始数据包含61个物体--重量标签，但其中部分标签来自同一物理物体的不同重量条件。如果按61个标签随机划分，同一几何外形可能在训练和测试同时出现，模型只需迁移重量差异而不必面对真正未见的物体。本文根据元数据将重量变体归并为33个物理物体，并将每个物体及其全部轨迹作为不可分割的组。
+
+33个物体经过固定随机排列后划分为5折，折大小依次为7、7、7、6和6。每轮选择一折作为外层测试物体，其余26或27个物体用于监督预训练和元训练。五轮完成后，每个物理物体恰好作为未见对象被评价一次。折划分固定后在所有方法、shot和随机种子之间共享，避免不同方法因测试物体难度不同而不可比。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/object_folds.png}
+  \caption{物理物体级五折外层评估示意；图中以折5为测试折}
+  \label{fig:outerfold}
+\end{figure}
+
+\section{5-way少样本episode构建}
+
+\subsection{元训练episode}
+
+在一个外层训练折中，元训练器从26或27个已知物体中随机抽取5个，构成一次5-way任务。对每个选中物体，从其可用训练轨迹中抽取$K$条support，因而1-shot、2-shot和5-shot任务分别包含5、10和25条轨迹。Reptile针对每种shot独立训练1,000个元任务。任务标签在每个episode内部重新映射为0至4，模型不能依赖全局标签编号。
+
+元训练episode的目的不是扩大原始数据，而是让优化过程反复经历“从少量样本建立5类决策边界”。普通监督训练把来自不同物体的样本混入批次，优化平均分类损失；Reptile则先在一个明确任务的support上连续更新5步，再将任务适应后的参数差异用于元更新。二者可以读取相同训练物体，但数据组织方式不同。
+
+\subsection{元测试episode}
+
+元测试先从当前外层测试折选择5个物理物体。对每个物体，从官方train轨迹抽取$K$条support，从官方test轨迹抽取5条query。因此每个episode共有$5K$条support和25条query。support与query不仅索引不同，而且来自官方不同数据部分，减少同一次采集过程重复进入适应和评价的风险。
+
+图\ref{fig:episodebuild}直观展示episode构造。图中的每一格代表一条完整机器人触觉轨迹，而不是一帧压力数据。1-shot时每个物体只有一格蓝色support；2-shot和5-shot在其基础上增加独立轨迹。红色query始终不参与参数更新，只用于适应后的性能计算。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/episode_construction.png}
+  \caption{5-way $K$-shot触觉episode构建过程}
+  \label{fig:episodebuild}
+\end{figure}
+
+\subsection{嵌套shot与随机重复}
+
+为了让1-shot、2-shot和5-shot结果具有可解释的样本量关系，采样器优先使用嵌套support：2-shot包含对应1-shot样本，5-shot再在2-shot基础上增加轨迹。这样，shot增加带来的变化主要来自额外触觉经验，而不是完全不同的support难度。每个外层折、每个训练随机种子和每种shot生成100个测试episode；3个训练种子与5个折共同形成每种方法、每种shot的1,500个episode评价记录。
+
+这里的1,500不是1,500个独立物体任务。独立物理对象仍为33个，外层统计汇总单位为5个物体折。100次episode采样用于覆盖不同5-way类别组合和support选择，3个训练种子用于反映参数初始化与随机优化波动。论文同时报告平均性能、折级区间和提升折数，避免单一均值隐藏跨对象差异。
+
+\section{泄漏防控与可复现设计}
+
+表\ref{tab:leakage}汇总主要风险及处理方式。该表也是实验实现的检查清单：任何新模型只有在使用相同折文件、相同support/query来源和相同折内预处理后，才能加入主比较。
+
+\begin{table}[H]
+  \centering
+  \caption{少样本触觉实验中的泄漏风险与控制}
+  \label{tab:leakage}
+  \begin{tabularx}{\textwidth}{p{3cm}X X}
+    \toprule
+    风险 & 可能造成的偏差 & 本文控制方式\\
+    \midrule
+    连续帧随机划分 & 训练与测试共享同一接触过程 & 以完整轨迹为最小样本\\
+    重量标签跨折 & 测试物体几何外形已被训练看到 & 61个标签归并为33个物理物体\\
+    query参与适应 & 测试准确率被直接优化 & support来自official train，query来自official test\\
+    测试统计量泄漏 & 标准化或PCA提前利用测试分布 & 所有变换只在外层训练物体拟合\\
+    episode间参数累积 & 后续测试任务继承前一任务信息 & 每个episode从统一初始化重新复制\\
+    预算不一致 & 把更多训练步骤误认为元学习收益 & 设置等梯度步数监督控制\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+实验使用随机种子20261127、20261128和20261129。主要JSON结果保存每折、每shot和每种子的指标，图表由结果文件自动汇总，而不是手工录入训练日志。数据版本、脚本、派生特征和结果文件之间建立校验清单。该做法不能消除所有研究者自由度，但能够使后续复核者追溯“一个表格数字来自哪一次运行、使用哪个数据版本和哪组折”。
+
+\section{本章小结}
+
+本章完成了从公开帧级压力数据到严格少样本任务的转换。核心步骤包括：以完整轨迹代替帧作为样本；移除不属于主任务的negative轨迹；把61个物体--重量标签归并为33个物理物体；在物理物体层建立7、7、7、6、6的五折划分；只用外层训练物体拟合特征处理；从测试物体official train轨迹构造support，从official test轨迹构造query。由此得到的episode能够回答未见物体触觉感知适应问题，并为下一章的算法比较提供统一输入。
+
+%==================== 第四章 ====================
+\chapter{面向未见物体的触觉少样本适应方法}
+
+\section{总体框架}
+
+本文方法由数据组织、触觉结构表示、监督预训练、Reptile元训练和未见物体适应五部分组成，如图\ref{fig:framework}所示。所有数据标准化参数和网络参数均由外层元训练物体估计；外层测试物体仅在最终episode中通过support set参与适应。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/adaptation_framework.png}
+  \caption{监督预训练与Reptile结合的触觉少样本适应框架}
+  \label{fig:framework}
+\end{figure}
+
+\section{数据任务层与模型层的接口}
+
+第三章已经给出数据审计和episode构造。本章从模型角度接收三个固定输入：一是折内标准化后的309维轨迹结构向量，二是用于动态消融的$64\times44$压力张量，三是包含外层折、5-way类别、support索引和query索引的episode描述。模型不得重新划分物体，也不得使用完整测试折重新估计统计量。
+
+这种接口把“数据是否泄漏”和“算法是否有效”分离。所有方法读取完全相同的物理物体折与测试episode，因此方法差异不来自类别组合或support抽样。新增模型只需实现训练与适应过程，不得改变测试样本。对于每一个测试episode，模型输出25条query的类别预测和准确率，并保存对应折、shot、种子与episode编号，以支持后续折级聚合。
+
+\section{触觉轨迹结构表征}
+
+对每条轨迹的44个压力通道，本文计算以下7组通道级统计量：均值、标准差、最大值、90\%分位数、正压力比例、前半段均值和后半段均值，并加入对数轨迹长度，得到$44\times7+1=309$维向量。该表示同时包含接触强度、波动、峰值、接触覆盖和粗粒度阶段变化。
+
+为检验显式动态建模，本文还将每条轨迹沿时间轴线性重采样为64帧，得到$64\times44$张量，并采用三层一维卷积网络编码。融合模型将时序CNN输出与309维统计MLP输出拼接后映射到64维embedding。需要强调的是，时序模型属于探索性消融；最终绝对性能仍以统计表示更高。
+
+所有标准化均在每个外层折内独立完成。设元训练物体轨迹特征的均值和标准差为$\bm{\mu}_{\text{tr}}$与$\bm{\sigma}_{\text{tr}}$，则
+\begin{equation}
+  \widehat{\mathbf{x}}=\frac{\mathbf{x}-\bm{\mu}_{\text{tr}}}{\bm{\sigma}_{\text{tr}}+\delta},
+\end{equation}
+其中$\delta$用于防止零方差。元测试统计量不会参与标准化参数估计。
+
+主MLP编码器把309维输入映射到64维embedding。设第一层权重为$\mathbf{W}_1$、第二层权重为$\mathbf{W}_2$，则
+\begin{equation}
+  \mathbf{h}=f_{\theta}(\widehat{\mathbf{x}})
+  =\mathbf{W}_2\,\operatorname{ReLU}(\mathbf{W}_1\widehat{\mathbf{x}}+\mathbf{b}_1)+\mathbf{b}_2.
+\end{equation}
+两层宽度分别为128和64。编码器参数规模有限，既能表示通道间非线性关系，又避免在只有33个物理物体的条件下引入过深网络。分类阶段在embedding后连接线性头；Prototype方法则直接使用$\mathbf{h}$计算类中心。
+
+\section{监督预训练}
+
+主编码器为两层多层感知机，结构为$309\rightarrow128\rightarrow64$，隐藏层使用ReLU。监督预训练阶段在外层训练物体上建立全类别分类头，使用AdamW优化器学习触觉表征。完成预训练后移除训练类别分类头，将64维编码器参数作为Reptile初始表示。
+
+监督预训练的作用并非仅增加训练时间。触觉数据的元训练任务数由物理物体数限制，从零开始的episode优化容易停留在缺乏类别分离能力的表示区域。监督目标利用所有已知物体轨迹建立全局判别结构，再由Reptile调整参数，使其更适合少样本更新。
+
+对外层训练物体集合$\mathcal{D}_{\mathrm{tr}}$，监督阶段最小化多类交叉熵
+\begin{equation}
+  \mathcal{L}_{\mathrm{sup}}(\theta,\mathbf{W})
+  =-\frac{1}{B}\sum_{i=1}^{B}
+  \log\frac{\exp\left([\mathbf{W}f_{\theta}(\mathbf{x}_i)]_{y_i}\right)}
+  {\sum_{c}\exp\left([\mathbf{W}f_{\theta}(\mathbf{x}_i)]_{c}\right)},
+\end{equation}
+其中$B$为批大小，$\mathbf{W}$为训练物体分类头。完成预训练后，分类头只服务于已知物体标签，不适用于测试折的新物体，因此被移除；编码器$f_\theta$保留。参数级方法在每个新episode上重新建立5-way线性头，度量式方法则直接计算embedding原型。
+
+预训练还提供一个公平的起点。普通监督微调、等更新量监督微调和Pretrain-Reptile都从相同基础训练方案出发，差别发生在后续训练组织方式。若只将Reptile与随机初始化模型比较，无法判断收益来自元任务还是来自更多已知物体监督信息。
+
+\section{Shot-specific Reptile元训练}
+
+本文对1-shot、2-shot和5-shot分别训练Reptile模型。每次元迭代从外层训练物体中随机选择5个类别，并为每类抽取$K$条support轨迹。快速模型从监督预训练参数初始化，使用support交叉熵执行5步SGD，随后按照式\eqref{eq:reptile}将元参数向快速模型参数移动。元迭代次数为1,000，内层学习率为0.02，初始元步长为0.10并线性衰减。
+
+元测试时，对每个episode单独复制元模型，建立5-way标签映射，并在该episode的support上执行5步SGD。完成query预测后立即丢弃快速模型，下一episode重新从同一元初始化开始，因而测试任务之间不存在参数共享或信息泄漏。
+
+\subsection{元训练算法}
+
+设监督预训练参数为$\theta_0$，shot为$K$。第$r$次元迭代先采样任务$\tau_r$，并令快速参数$\phi^{(0)}=\theta_r$。在support集合上执行$J=5$步更新：
+\begin{equation}
+  \phi^{(j+1)}=\phi^{(j)}-\alpha
+  \nabla_{\phi^{(j)}}\mathcal{L}_{\mathcal{S}_{\tau_r}}\!\left(\phi^{(j)}\right),
+  \qquad j=0,\ldots,J-1.
+\end{equation}
+随后以元步长$\epsilon_r$执行
+\begin{equation}
+  \theta_{r+1}=\theta_r+\epsilon_r\left(\phi^{(J)}-\theta_r\right).
+\end{equation}
+$\epsilon_r$随元迭代线性衰减，使训练前期能够跨越较大参数区域，后期逐步稳定。1/2/5-shot分别执行这一过程，得到$\theta^{(1)}$、$\theta^{(2)}$和$\theta^{(5)}$三个初始化。
+
+\begin{table}[H]
+  \centering
+  \caption{Pretrain-Reptile的主要训练配置}
+  \label{tab:reptileconfig}
+  \begin{tabular}{lc}
+    \toprule
+    配置项 & 取值\\
+    \midrule
+    episode类别数 & 5-way\\
+    shot数 & 1、2、5，分别训练\\
+    元任务数 & 每折每shot 1,000\\
+    内层更新步数 & 5\\
+    内层优化器与学习率 & SGD，0.02\\
+    初始元步长 & 0.10，线性衰减\\
+    编码器 & $309\rightarrow128\rightarrow64$ MLP\\
+    外层测试重复 & 每折每种子每shot 100 episodes\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{为什么采用shot-specific训练}
+
+不同shot下，support梯度的方差与类别覆盖不同。1-shot每类只有一条轨迹，单个异常接触就可能主导更新；5-shot能够平均更多姿态和受力变化，适合更充分的参数移动。如果强制使用同一初始化和完全相同超参数，结果可能只是折中方案。本文按shot分别元训练，使每个模型的训练任务与测试支持规模一致。与此同时，所有对照方法也在对应shot下使用相同support与5步测试更新，避免shot-specific设计带来不对称信息。
+
+\subsection{测试时快速适应}
+
+测试阶段不再执行元更新。对于episode $\tau$，算法复制对应shot的初始化$\theta^{(K)}$得到$\phi_\tau$，在$\mathcal{S}_\tau$上更新5步，再在$\mathcal{Q}_\tau$上预测。适应完成后$\phi_\tau$被丢弃。可写为
+\begin{equation}
+  \operatorname{Acc}(\tau)=\frac{1}{|\mathcal{Q}_\tau|}
+  \sum_{(\mathbf{x},y)\in\mathcal{Q}_\tau}
+  \mathbb{I}\left[
+  \arg\max_c p_{\phi_\tau}(c\mid\mathbf{x})=y
+  \right].
+\end{equation}
+该过程体现“少量经验改变当前模型”，但不会永久修改全局模型。真实机器人部署时可把这一快速副本与长期模型分开：当前对象会话使用适应副本，经过验证后再决定是否将信息纳入长期学习，从而降低错误标签导致灾难性更新的风险。
+
+\section{对照方法}
+
+本文设置以下对照：
+\begin{enumerate}[leftmargin=2em]
+  \item 原始标准化特征与PCA特征的Prototype分类；
+  \item 普通监督编码器加Prototype，以及增加额外监督训练的等算力版本；
+  \item 从零ProtoNet和监督预训练后的MetaBaseline；
+  \item 随机初始化、普通监督预训练和等梯度步数监督训练后的5步微调；
+  \item 从零shot-specific Reptile和本文的Pretrain-Reptile。
+\end{enumerate}
+
+其中最关键的强控制是在1,800步基础监督预训练后额外进行5,000个batch size为32的监督梯度更新。Reptile同样包含$1{,}000\times5=5{,}000$个内层梯度步骤，但每步仅使用5、10或25条support样本。因此强监督控制不仅梯度步数相同，实际样本暴露量还更大。
+
+\section{比较公平性与计算分析}
+
+本文把比较分为两条主线。第一条是绝对性能线：原始/PCA Prototype、监督Prototype、ProtoNet和MetaBaseline用于判断当前数据上哪种方法得到更高准确率。第二条是参数适应线：普通监督微调、等更新量监督微调、从零Reptile和Pretrain-Reptile具有相同的测试时5步更新，用于判断元初始化是否改善参数级适应。不能把第一条中的最高值与第二条中的因果对照混为同一结论。
+
+等更新量监督模型在1,800步基础预训练后额外执行5,000个batch size为32的更新，约对应160,000次样本暴露；Reptile的5,000个内层步骤每步只读取当前episode的5、10或25条support轨迹。虽然二者不能做到每个算子完全等价，但强监督控制在样本访问上并不占劣势。如果Pretrain-Reptile仍稳定更好，就更有理由把差异归因于任务级组织而非单纯训练更久。
+
+Reptile的代价主要发生在离线元训练。在线适应只需要5步小批量SGD和一次query前向计算，编码器规模较小，适合在计算资源有限的机器人端执行。本文没有把墙钟时间作为主要指标，因为不同脚本的数据加载和批处理实现尚未完全统一；因此只报告梯度步数和样本暴露，避免给出缺乏可比性的运行时间结论。
+
+\section{本章小结}
+
+本章给出了从帧级触觉记录到物理物体级episode的完整流程，并提出Pretrain-Reptile方法。其核心不是用复杂网络替代监督学习，而是在可靠监督表征基础上利用元任务组织学习可快速更新的初始化。下一章通过物体隔离实验、等更新量控制和结构消融验证该设计。
+
+%==================== 第五章 ====================
+\chapter{实验设计与结果分析}
+
+\section{实验设置}
+
+\subsection{评价协议}
+
+实验采用5-way 1/2/5-shot设置。每个外层物体折、每个训练种子和每个shot均生成100个测试episode，共使用3个训练随机种子，因此每种方法每个shot包含$5\times3\times100=1{,}500$个episode。5-way随机准确率为20\%。实验主要报告平均准确率，并先在每个物体折内对种子和episode求均值，再对5个折进行bootstrap重采样，得到折级95\%区间。该区间用于描述跨物体折稳定性，而不将重复episode错误视为大量独立物体。
+
+\subsection{实现环境与复现材料}
+
+实验在NVIDIA RTX 4080 GPU环境中运行，训练脚本基于Python与PyTorch实现。数据处理、统计特征、固定长度时序张量、折定义和结果文件分别保存，模型脚本不直接修改原始parquet文件。三个训练随机种子固定为20261127、20261128和20261129，涵盖网络初始化、批次采样和episode采样中的随机性。
+
+每个主要实验都输出机器可读JSON与文本日志。JSON保存配置、折、shot、种子、适应前后准确率以及必要的分组统计；论文图表由汇总脚本从JSON生成。结果目录同时保存校验清单，用于验证关键文件内容未在后续试验中变化。该组织方式比只保存终端截图更适合论文复核：如果表格数字需要更新，可以重新运行聚合而无需手工抄录。
+
+复现实验分为四步。第一步运行轨迹审计，确认4,314条完整轨迹、4,192条正轨迹和33个物理对象；第二步提取309维统计特征与$64\times44$时序张量；第三步按固定折运行各方法；第四步执行结果完整性验证，检查所有折、shot和种子组合是否存在，并核对论文使用的汇总值。本文不把临时调试运行或单折smoke test纳入主结果。
+
+\subsection{评价指标与聚合方式}
+
+单个episode的主要指标为分类准确率。设episode包含$Q=25$条query，预测正确数为$n_{\mathrm{correct}}$，则
+\begin{equation}
+  \operatorname{Acc}_{\tau}=\frac{n_{\mathrm{correct}}}{Q}.
+\end{equation}
+5-way随机猜测的期望准确率为20\%。对于折$f$、训练种子$s$和shot $K$，先对100个episode求平均：
+\begin{equation}
+  \overline{A}_{f,s,K}=\frac{1}{100}\sum_{e=1}^{100}A_{f,s,K,e},
+\end{equation}
+再对三个种子聚合，最后对五个物体折求宏平均。这样每个物体折在总体结果中权重相同，不会因某折有7个物体、另一折有6个物体而让episode数量隐式改变权重。
+
+对方法$A$和$B$的比较，在相同折、shot和episode协议下计算配对差
+\begin{equation}
+  \Delta_{f,K}=\overline{A}^{(A)}_{f,K}-\overline{A}^{(B)}_{f,K}.
+\end{equation}
+论文报告$\Delta$的折级均值、对5个折进行重采样得到的描述性95\%区间，以及$\Delta_{f,K}>0$的折数。由于只有5个外层折，区间分辨率有限，不能把它解释为大样本总体推断；“5/5折提升”用于补充均值，说明结果并非由单个容易折驱动。
+
+\subsection{基线选择依据}
+
+本文没有只选择较弱的随机初始化网络作为基线。原始特征Prototype与PCA Prototype检验简单距离方法能达到的水平；监督编码器Prototype检验全局判别表征；MetaBaseline检验episode式度量训练；普通监督微调与等更新量监督微调检验参数级适应；从零Reptile检验元学习是否能独立完成表征学习。多层基线使实验能够区分三个问题：数据是否可分、预训练是否重要、元任务组织是否额外有用。
+
+对照方法共享物体折、特征、query数量和测试episode。参数级方法共享5步support更新，度量式方法不执行梯度更新，因此二者主要用于性能参照而非严格相同机制的因果对照。本文把“Pretrain-Reptile相对等更新量监督微调”设为主配对比较，把“最高绝对准确率”单独报告，避免因研究立意偏向元学习而忽略更简单方法。
+
+\subsection{研究问题与实验对应}
+
+RQ1通过数据审计和物理物体折完整性验证回答；RQ2通过Pretrain-Reptile与普通监督微调比较回答；RQ3通过从零Reptile与Pretrain-Reptile比较回答；RQ4通过44通道完整结构与空间池化比较回答；RQ5通过统计、时序和融合编码器比较回答。
+
+五个问题形成递进关系。RQ1若不成立，后续元学习比较没有有效任务基础；RQ2用于检验主要方法相对普通迁移是否有增益；RQ3解释增益成立的前提；RQ4检查模型是否真正利用分布式触觉结构；RQ5则检验更复杂的动态模型是否必要。本文允许RQ5得到否定结果，因为研究目标是建立可信结论，而不是要求所有新增模块都改善性能。
+
+\section{主要方法总体比较}
+
+表\ref{tab:main}汇总最终方法。监督Prototype在1-shot和2-shot上分别达到56.07\%和64.12\%，MetaBaseline在5-shot上达到最高的72.47\%。Pretrain-Reptile的绝对准确率为54.47\%、61.22\%和66.49\%，在1-shot上与MetaBaseline接近，但在2-shot和5-shot上低于Prototype类方法。
+
+\begin{table}[H]
+  \centering
+  \caption{未见物体5-way少样本适应总体结果}
+  \label{tab:main}
+  \begin{tabular}{lccc}
+    \toprule
+    方法 & 1-shot & 2-shot & 5-shot\\
+    \midrule
+    等算力监督表征+Prototype & \textbf{56.07\%} & \textbf{64.12\%} & 71.34\%\\
+    MetaBaseline+Prototype & 54.27\% & 63.65\% & \textbf{72.47\%}\\
+    普通监督预训练+微调 & 49.39\% & 53.72\% & 56.65\%\\
+    等梯度步数监督训练+微调 & 47.70\% & 53.02\% & 55.58\%\\
+    从零Reptile+微调 & 29.66\% & 30.29\% & 30.30\%\\
+    \textbf{Pretrain-Reptile+微调} & \textbf{54.47\%} & \textbf{61.22\%} & \textbf{66.49\%}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+图\ref{fig:mainbar}以图形方式展示上述结果。结果说明“最高分类准确率”和“参数级适应收益”需要分别讨论：Prototype利用类均值形成稳定的非参数决策，适合极少样本；Reptile则允许模型参数根据support发生真实更新，更直接体现快速适应机制。
+
+\subsection{不同shot下的变化}
+
+所有较强方法都随shot增加而提高，说明新增support轨迹提供了有用的物体信息，而不是只增加冗余样本。监督Prototype从1-shot的56.07\%提高到5-shot的71.34\%，MetaBaseline从54.27\%提高到72.47\%，Pretrain-Reptile从54.47\%提高到66.49\%。这一趋势符合少样本任务预期：更多轨迹能够覆盖不同接触状态，减少单次交互偶然性。
+
+1-shot条件下，Pretrain-Reptile略高于MetaBaseline但低于监督Prototype。只有一条support轨迹时，5步参数更新容易受个别受力模式影响，而Prototype只把该轨迹作为类中心，决策过程更稳定。5-shot条件下，MetaBaseline取得最高绝对准确率，说明当类中心由多条轨迹估计时，episode式度量表征可以充分利用触觉结构。Pretrain-Reptile虽未达到最高值，但相对自身监督微调对照的优势反而扩大，表明更多support提高了梯度更新方向的可靠性。
+
+\subsection{准确率与适应性的区别}
+
+如果论文唯一目标是当前基准上的最高分类率，应优先选择监督Prototype或MetaBaseline；如果问题是“能否学习一个特别适合少量梯度更新的参数初始化”，则应比较具有相同测试适应步骤的方法。Pretrain-Reptile的意义属于后者。它使模型在support上发生参数变化，并相对普通与等更新量监督初始化取得更高query准确率。
+
+这种区分避免了两种过度表述。一是不能因为Reptile具有元学习名称，就忽略Prototype更高的绝对值；二是也不能仅凭Prototype更高，就否定参数级适应研究的价值。真实系统可能同时需要二者：短期识别可采用稳定原型，后续需要调整其他预测头或控制模块时，则需要可微调的初始化。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/main_method_comparison.png}
+  \caption{不同少样本适应方法的总体准确率}
+  \label{fig:mainbar}
+\end{figure}
+
+\section{Pretrain-Reptile的参数级适应收益}
+
+表\ref{tab:reptilegain}给出Pretrain-Reptile相对等梯度步数监督微调的配对差异。1-shot、2-shot和5-shot分别提高6.77、8.20和10.90个百分点，折级区间均完全高于0，并在5/5折上提升。这一结果排除了“仅因Reptile多训练了一段时间”的简单解释。
+
+\begin{table}[H]
+  \centering
+  \caption{Pretrain-Reptile相对等更新量监督微调的提升}
+  \label{tab:reptilegain}
+  \begin{tabular}{lccc}
+    \toprule
+    设置 & 平均差值（百分点） & 折级95\%区间 & 提升折数\\
+    \midrule
+    1-shot & +6.77 & [5.72, 7.70] & 5/5\\
+    2-shot & +8.20 & [7.18, 9.55] & 5/5\\
+    5-shot & +10.90 & [9.09, 13.18] & 5/5\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figures/reptile_gain_with_ci.png}
+  \caption{Pretrain-Reptile相对等更新量监督微调的准确率提升（误差线为折级区间的近似半宽）}
+  \label{fig:reptilegain}
+\end{figure}
+
+从零Reptile适应前准确率约为20\%，经过5步更新后提高到约30\%，说明算法确实学习到一定的更新倾向，但其表征不足以支持可靠的新物体区分。加入监督初始化后，适应后性能跃升至54.47\%--66.49\%。因此，本文的有效方法应被表述为“监督预训练基础上的Reptile”，而不是“从零Reptile”。
+
+\subsection{与普通监督微调的比较}
+
+普通监督预训练加微调分别得到49.39\%、53.72\%和56.65\%。Pretrain-Reptile比其高5.08、7.50和9.84个百分点。由于两者测试时都执行5步support更新，差异表明在已知物体上按任务组织训练，能够使初始化更适合新episode中的局部更新。
+
+更严格的等更新量监督控制得到47.70\%、53.02\%和55.58\%。它没有因为额外5,000步监督训练而超过普通预训练，提示继续优化已知物体全局分类目标可能使表示更专门化于训练标签，未必改善新类快速重构。Reptile同样执行5,000个内层步骤，但每组步骤围绕一个5-way小任务，训练方向更接近元测试使用方式。
+
+\subsection{收益随shot增长的解释}
+
+相对等更新量监督微调，Reptile优势从1-shot的6.77个百分点增至5-shot的10.90个百分点。该现象并不意味着元学习只在样本更多时有效，而是说明当前参数更新依赖support梯度稳定性。1-shot中每类单条轨迹可能包含特殊接触姿态，连续5步更新容易过拟合；5-shot将多个交互共同纳入损失，使梯度更接近物体类别的平均方向，元初始化的可适应性因此更充分地体现。
+
+该解释仍属于基于结果的机制推断，而不是直接测量到的因果过程。更严格的验证可以分析不同support重采样下的梯度夹角、参数移动距离和类内embedding方差。本文将这些内容列为后续工作，不用未经测量的机制描述替代实验结论。
+
+\section{触觉空间结构消融}
+
+为判断模型是否仅利用整体压力大小，本文将每组44通道统计量先做空间平均，仅保留8维整体受力和粗时间特征。表\ref{tab:spatial}显示，空间池化后的MetaBaseline准确率分别降至35.50\%、39.84\%和45.62\%，完整44通道相对提高18.77、23.81和26.86个百分点，且5个折全部提升。
+
+\begin{table}[H]
+  \centering
+  \caption{触觉空间结构消融结果}
+  \label{tab:spatial}
+  \begin{tabular}{lccc}
+    \toprule
+    输入表示 & 1-shot & 2-shot & 5-shot\\
+    \midrule
+    完整44通道结构 & 54.27\% & 63.65\% & 72.47\%\\
+    空间池化表示 & 35.50\% & 39.84\% & 45.62\%\\
+    完整结构收益 & +18.77 & +23.81 & +26.86\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figures/spatial_structure_ablation.png}
+  \caption{完整触觉空间结构与空间池化表示的比较}
+  \label{fig:spatial}
+\end{figure}
+
+该消融表明，模型不是简单依据总压力或轨迹长度区分物体。不同传感通道的相对响应包含接触位置、局部形状和受力传播信息，且随着support样本增多，完整空间结构所带来的收益进一步扩大。
+
+\subsection{空间消融的物理含义}
+
+空间池化表示仍保留整体压力均值、波动、峰值、接触比例和粗时间变化，因此它并不是无信息基线。其准确率仍高于20\%随机水平，说明整体受力和轨迹尺度确实携带一定物体信息。但它无法区分相同总压力分布在不同机器人部位的情况。完整44通道将这种相对分布保留下来，因而能够间接反映物体接触几何和机器人表面受力模式。
+
+完整结构收益从1-shot的18.77个百分点增加到5-shot的26.86个百分点，说明support增多不仅改善类别均值估计，也使模型更可靠地识别跨轨迹稳定的通道模式。若模型主要依赖单次峰值或轨迹长度，额外support不应产生如此明显的空间结构优势。该消融因此为“触觉结构具有迁移价值”提供了比单纯总体准确率更直接的证据。
+
+需要注意，44通道编号并不等同于规则二维图像坐标。本文使用通道级统计，保留传感维度但不强行假定固定网格邻接。若未来获得可靠的机器人表面拓扑，可进一步构建图神经网络，使相邻触觉单元之间的信息传播具有物理依据；在缺乏拓扑验证时，直接把44通道排列成任意图像可能引入人为邻接关系。
+
+\section{动态时序表示与融合模型}
+
+表\ref{tab:dynamic}比较三种表示下的MetaBaseline。纯时序CNN和统计--时序融合模型均未超过309维统计表示。该负结果说明，在物体数量有限且轨迹长度差异较大的条件下，简单时序卷积可能丢失最大值、分位数等稳定信息，或受到交互速度变化影响。
+
+\begin{table}[H]
+  \centering
+  \caption{不同触觉表示下的MetaBaseline结果}
+  \label{tab:dynamic}
+  \begin{tabular}{lccc}
+    \toprule
+    表征 & 1-shot & 2-shot & 5-shot\\
+    \midrule
+    309维轨迹统计 & 54.27\% & 63.65\% & 72.47\%\\
+    $64\times44$时序CNN & 48.10\% & 56.48\% & 64.05\%\\
+    统计+时序融合 & 52.36\% & 61.89\% & 70.97\%\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+不过，在相同编码器内部，episode元训练在5-shot下相对等算力监督训练仍表现出正收益：统计、时序和融合编码器分别提高1.13、2.49和1.91个百分点。图\ref{fig:metagain}显示，1-shot下三种表示均出现负收益，2-shot接近持平，5-shot转为正收益。这表明元训练效果与support规模相关；当每类仅有1条轨迹时，类中心和梯度方向方差较大，而5-shot能够提供更稳定的任务结构。
+
+\subsection{动态模型未胜出的可能原因}
+
+第一，线性重采样只对齐归一化时间，而不对齐真实接触事件。两条轨迹的第32个重采样位置可能分别对应接触建立和持续推动，卷积网络需要同时学习时间扭曲与类别差异。第二，基础时序CNN以局部卷积逐层汇聚，未显式保留每个通道的90\%分位数和最大值，而这些统计量对少量异常峰值较稳健。第三，只有33个物理物体，复杂动态编码器能够看到的独立任务有限，容易在训练物体上学习交互速度或控制细节。
+
+融合模型比纯时序CNN更接近统计模型，但仍低1.50个百分点（5-shot）。这说明简单拼接不能保证互补：动态分支可能加入噪声，融合层也可能在有限样本下过拟合。后续可采用接触起点对齐、分阶段池化、带掩码的Transformer或通道--时间分解模型，但应继续与强统计基线比较。当前论文如实保留负结果，不把“使用了动态网络”写成“动态建模已经有效”。
+
+\section{失败探索与方法选择依据}
+
+研究早期曾考虑把触觉区域之间的协同关系或未来压力结构作为预测目标，也在EgoTactile和STAG数据上开展可行性筛查。这些探索的价值主要体现在任务筛选，而不是主结果。EgoTactile的六区域未来负载占比在参与者控制后，5-shot support修正收益很小，且对象特异残差不稳定；STAG的遮挡taxel补全任务则可由池化ridge映射较好解决，新物体support没有稳定改善。因此，继续在这些目标上扩大Reptile搜索，可能只会优化一个缺乏支持信息的任务。
+
+本文最终选择HAS未见物体5-way识别，是因为它同时满足三个条件：数据来自真实机器人；每个物理物体有足够独立轨迹构造1/2/5-shot；严格support/query划分后，性能随shot增加并明显高于随机水平。早期负结果帮助明确了“不是所有触觉任务都适合元学习”。它们不被并入主实验数字，也不被包装成本文方法的正面证据。
+
+这一选择过程揭示了元学习研究的一个重要原则：在比较MAML、Reptile或其他元优化器之前，应先证明新任务support包含可迁移信息。若简单support均值、残差修正或普通微调都无法从增加shot中受益，复杂元学习的正结果即使出现，也需要特别警惕数据泄漏和调参偏差。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/meta_gain_across_encoders.png}
+  \caption{不同触觉编码器中的episode元训练收益}
+  \label{fig:metagain}
+\end{figure}
+
+\section{讨论}
+
+\subsection{为什么监督预训练是必要的}
+
+33个物理物体能够构造大量组合episode，但任务的物理多样性仍由物体数决定。从零Reptile需要同时学习低层触觉结构和跨任务更新方向，有限任务分布难以提供足够约束。监督预训练先利用全部已知物体轨迹学习判别表征，再由Reptile重组为少样本任务，降低了元优化难度。这与Meta-Baseline关于“全类别预训练与episode目标互补”的结论一致\cite{chen2021}。
+
+\subsection{为什么Prototype绝对性能更高}
+
+Prototype只估计64维embedding中的类别均值，不需要通过极少样本更新大量网络参数，因此方差较小。Reptile的优势是显式参数适应，但5步交叉熵更新仍可能受support噪声影响。本文不将二者解释为简单的优劣关系：如果目标是当前数据上的最高分类率，Prototype更合适；如果目标是研究模型如何通过新物体样本改变自身参数，Pretrain-Reptile提供了更直接的证据。
+
+\subsection{研究局限}
+
+本文仍存在以下局限。第一，独立物理物体仅33个，折级区间只能粗略描述跨物体稳定性。第二，当前任务是感知分类适应，尚未涉及机器人控制策略、动作选择或主动探索。第三，主表征采用人工统计量，时序CNN结构较基础，未充分利用多尺度动态和接触点几何。第四，超参数采用固定配置，尚未进行完整的嵌套元验证。第五，实验基于单一机器人平台和传感器类型，跨传感器迁移能力仍需验证。
+
+\subsection{内部有效性}
+
+内部有效性的主要威胁是实现或比较方式造成的伪收益。本文通过共享episode、共享测试适应步数和等梯度步数监督控制降低这一风险，并用三个种子重复训练。然而，Reptile和监督模型的数据访问结构仍不完全相同：一个围绕任务连续更新，另一个使用全局监督批次。该差异正是研究变量的一部分，但也使“完全相同计算量”难以严格定义。论文因此使用“等梯度步数控制”，而不声称浮点运算和墙钟时间完全匹配。
+
+另一个威胁是超参数选择。当前主配置是在探索阶段确定，尚未为每个方法建立严格的嵌套验证物体集。若对Reptile尝试更多配置而对基线只运行一种，可能产生调参预算不对称。为降低过度解释，本文同时报告从零Reptile失败、时序CNN失败和Prototype更高等不利结果，并把结论限定为当前固定配置下的经验发现。
+
+\subsection{构念有效性}
+
+本文用5-way分类准确率衡量“触觉少样本适应”。该指标能够反映模型利用support区分未见物体的能力，但不能覆盖机器人适应的全部含义。真实适应还包括估计物体属性、选择动作、调整接触力和处理连续开放集。本文没有控制输出，也没有让机器人自主选择support轨迹，因此更准确的构念是“触觉感知模型适应”，而非完整操作策略适应。
+
+此外，物体类别是由数据集标签定义的。准确率提升说明模型更好地区分这些物理对象，但不能直接说明模型理解了材料、形状或重量的因果属性。空间消融证明通道分布重要，却不能唯一确定模型使用了哪一种物理属性。要获得更强解释，需要附加属性标注或设计控制变量实验。
+
+\subsection{外部有效性}
+
+HAS来自单一机器人平台、固定传感配置和特定交互流程。模型在该数据上的成功不能直接推广到不同电子皮肤、不同机器人形态或人类触觉手套。跨平台传感通道数、动态范围和接触动作都可能改变输入分布。未来需要在至少另一种机器人触觉数据上重复物体级episode协议，或研究传感器无关的区域表示。
+
+元测试使用离线记录，support标签已经给定，模型不承担在线采集失败、延迟和错误标签风险。真实部署还需决定何时接触、接触几次以及如何获得类别反馈。因此，本文提供的是算法可行性证据和可复现评估框架，而不是已完成的实时系统验证。
+
+\subsection{统计结论有效性}
+
+五折区间只基于5个折，重采样单位很少。虽然每折包含多个物体和大量episode，但物体之间的异质性才是主要泛化来源。本文同时报告平均差值、区间和提升折数，并避免把episode级标准误作为主不确定性。更理想的做法是扩大物体数量，直接以物体为单位构造层级模型，或者预留完全独立的最终测试对象。
+
+多项方法和shot比较也会增加偶然发现概率。本文不对每个表格单元进行独立显著性检验，而是预先把Pretrain-Reptile与等更新量监督微调的三个shot配对差设为核心结果；其他比较用于机制解释。未来若开展正式假设检验，应在实验前固定主要终点并考虑多重比较校正。
+
+\section{面向真实机器人部署的解释}
+
+从部署流程看，可以把本文方法放在“已有通用触觉编码器—新对象快速标定—会话内识别”三级体系中。机器人首先在历史物体库上完成离线监督预训练和元训练；遇到新物体后，操作者或上层系统提供1、2或5条带标签交互作为support；机器人复制元初始化，在本地执行少量更新；随后对同一对象集合的新交互进行识别。全局模型保持不变，降低单次适应污染长期知识的风险。
+
+该流程仍需要安全机制。support应经过轨迹完整性检查，压力幅度异常或接触失败的样本不应直接用于更新；适应后可以在保留的校准轨迹上检查性能，若低于阈值则回退到Prototype或原始监督模型。由于本文发现Prototype绝对性能较高，一个现实方案是并行维护度量式预测和参数适应预测，在二者一致时提高置信度，在冲突时请求额外交互。
+
+从样本效率看，5-shot通常获得更高准确率与更稳定的Reptile收益，但需要更多机器人接触。实际系统可采用递增策略：先采集1-shot并计算置信度，若不确定则增加到2-shot，再视需要增加到5-shot。本文结果为这种递增采样提供趋势依据，但尚未建立校准良好的停止规则。未来可把预测熵、原型距离和适应前后参数变化结合，形成主动决定“是否需要再触摸一次”的策略。
+
+\section{本章小结}
+
+实验回答了本文研究问题：HAS数据能够构造物体级未见任务；从零Reptile不足以支持可靠适应；监督预训练后的Reptile稳定优于普通和等更新量监督微调；44通道空间结构对性能至关重要；当前时序模型尚未超过统计表示。结论支持将Pretrain-Reptile作为参数级少样本适应主方法，同时保留Prototype作为强性能参照。
+
+%==================== 第六章 ====================
+\chapter{结论与展望}
+
+\section{研究结论}
+
+本文围绕真实机器人在有限触觉经验下适应未见物体的问题，建立了物理物体严格隔离的5-way 1/2/5-shot评价协议，并系统比较监督迁移、度量式元学习和优化式元学习。主要结论如下：
+
+\begin{enumerate}[leftmargin=2em]
+  \item 触觉数据的episode构造必须以物理物体为隔离单位。将重量变体归并后，33个物体均具有足够轨迹支持1/2/5-shot任务。
+  \item 触觉空间结构具有决定性作用。完整44通道相对空间池化带来18.77--26.86个百分点提升，说明局部受力分布比整体压力更有价值。
+  \item 从零元学习不适合当前任务规模。Reptile从零训练后仅约30\%，而监督预训练显著提高后续元适应能力。
+  \item Pretrain-Reptile能够学习可快速更新的参数初始化。相对等梯度步数监督微调，其在1/2/5-shot下分别提高6.77、8.20和10.90个百分点，并在全部物体折上提升。
+  \item 参数级与度量式适应具有互补优势。Prototype方法在部分设置下绝对准确率更高，而Reptile更直接体现support驱动的模型参数变化。
+\end{enumerate}
+
+因此，本文对“少样本适应是否有用”的回答是有条件的：单纯从零训练元学习模型并不理想；当稳定的监督触觉表征与shot-specific Reptile任务组织结合后，元学习能够产生超过强监督微调控制的稳定收益。
+
+\section{研究工作的综合认识}
+
+本研究最初关注的是能否利用元学习预测新物体上的复杂触觉协同结构。数据审计和前期可行性实验表明，某些未来负载或遮挡传感补全目标在控制参与者、轨迹和简单线性基线后，并没有形成足够稳定的新物体support收益。如果在这一前提下继续增加模型复杂度，即使偶然得到较好数字，也难以说明模型真正适应了对象。因此，论文最终把问题收敛到具有明确标签、独立机器人轨迹和shot响应的未见物体识别适应。
+
+这种收敛不是对原始研究立意的放弃，而是对可验证性的加强。论文仍然坚持两个核心约束：使用触觉传感器数据，并从机器人少样本适应角度组织任务。改变的是预测目标和证据链。最终任务能够清楚定义物理对象、support、query和外层未见性，也能够设置监督迁移、度量学习和参数元学习的多层对照，更适合在硕士论文范围内形成可复现结论。
+
+从方法层面看，本文最重要的认识不是“Reptile一定优于其他算法”，而是“元学习依赖表征基础与任务构造”。从零Reptile只达到约30\%，说明有限物体任务难以同时支撑底层触觉表征和快速更新规则；加入监督预训练后，Reptile相对匹配更新量的监督初始化获得稳定提升。与此同时，Prototype方法保持较高绝对性能，提醒研究者不要为了元学习立意而忽略简单可靠的方案。
+
+从数据层面看，物理物体身份比标签字符串更重要。若把同一物体的重量变体分到不同折，模型可能利用已经见过的几何和接触模式，导致“未见物体”名不副实。类似地，把连续帧当成大量独立样本会夸大数据规模，把重复episode当成独立任务会夸大统计把握度。本文通过轨迹级样本、物体级划分和折级区间，尽可能使模型结论与真实独立单位一致。
+
+\section{实践启示}
+
+对机器人触觉少样本研究而言，建议采用“先审计、再验证support信息、最后比较元学习”的顺序。首先确认传感通道、轨迹边界、物理对象和采集划分；其次用Prototype、线性模型或普通微调检查shot增加是否改善query；只有在support确实包含新对象信息后，再投入MAML、Reptile或更复杂任务编码器。该顺序能够减少在不适合的目标上进行大规模调参。
+
+模型比较应至少包含三种参照：一个无需训练或训练很少的简单方法，用于判断数据本身是否可分；一个充分监督预训练的方法，用于衡量表征上限；一个具有相同测试适应步骤和近似训练预算的非元学习方法，用于隔离元任务组织的贡献。若元学习只超过随机初始化而不能超过这些基线，其论文结论应当相应收缩。
+
+图表和统计同样应围绕独立单位组织。主表给出绝对性能，配对表给出相对强基线的差值，消融图说明模型利用何种信息，负结果则限定适用范围。本文保留从零Reptile、时序CNN和早期预测目标的失败结论，使最终叙述不是单一“成功故事”，而是展示研究问题如何经过证据筛选形成。
+
+\section{未来工作}
+
+未来可从以下方向推进。第一，引入更多物理物体、不同采集日期和不同机器人平台，扩大元任务分布。第二，研究多尺度时序网络、Transformer或接触图网络，在保留峰值与分位信息的同时学习动态交互模式。第三，将被动给定support扩展为主动触觉探索，使机器人选择最有信息量的推动或抓取动作。第四，研究跨触觉传感器的域适应，降低模型对固定硬件标定的依赖。第五，从感知适应扩展到操作策略适应，将物体识别、接触状态估计与动作调整统一到闭环机器人系统中。
+
+在数据方面，最优先的工作是扩大独立物体而不是单纯增加同一物体的轨迹。更多对象能够改善外层统计稳定性，也能为元验证留出独立类别。数据采集应记录传感器标定、机器人动作、接触位置、物体材料和采集日期，使研究者能够区分对象差异、动作差异和硬件漂移。若条件允许，应建立跨平台协议，在一个机器人上元训练、另一个机器人上少样本适应，从而检验方法是否学习到更一般的触觉结构。
+
+在模型方面，可把309维统计与事件对齐的动态表示结合。与简单线性重采样相比，先检测初始接触、稳定推动和释放阶段，再对各阶段分别编码，可能更符合交互物理过程。44通道还可以依据机器人表面真实邻接构建图结构，使用图卷积学习局部压力传播。但拓扑必须来自硬件映射，不能为了使用GNN任意排列通道。
+
+在适应策略方面，可以研究不确定性感知的可变shot机制。机器人先使用1-shot进行快速判断，若Prototype距离较近、预测熵较高或参数更新不稳定，再主动采集第2至第5条轨迹。这样能够把论文中的固定shot比较转化为实际样本成本决策。进一步地，机器人可以选择不同动作以获得互补触觉信息，把被动少样本学习扩展为主动元学习。
+
+在系统方面，未来需要把离线适应嵌入闭环控制。感知模型输出不仅用于报告类别，还应影响抓取力、探索路径或物体操作策略；控制结果反过来产生新的触觉轨迹。只有当模型在安全约束下完成“感知—决策—交互—再适应”的循环，才能从本文的触觉感知适应推进到更完整的机器人少样本适应。
+
+%==================== 参考文献 ====================
+\begin{thebibliography}{99}
+
+\bibitem{kappassov2015}
+Kappassov Z, Corrales J A, Perdereau V.
+Tactile sensing in dexterous robot hands---Review[J].
+Robotics and Autonomous Systems, 2015, 74: 195--220.
+
+\bibitem{luo2017}
+Luo S, Bimbo J, Dahiya R, Liu H.
+Robotic tactile perception of object properties: A review[J].
+Mechatronics, 2017, 48: 54--67.
+
+\bibitem{snell2017}
+Snell J, Swersky K, Zemel R.
+Prototypical Networks for Few-shot Learning[C]//Advances in Neural Information Processing Systems.
+2017, 30.
+
+\bibitem{finn2017}
+Finn C, Abbeel P, Levine S.
+Model-Agnostic Meta-Learning for Fast Adaptation of Deep Networks[C]//Proceedings of the 34th International Conference on Machine Learning.
+PMLR, 2017, 70: 1126--1135.
+
+\bibitem{nichol2018}
+Nichol A, Achiam J, Schulman J.
+On First-Order Meta-Learning Algorithms[EB/OL].
+arXiv:1803.02999, 2018.
+
+\bibitem{finn2017robot}
+Finn C, Yu T, Zhang T, Abbeel P, Levine S.
+One-Shot Visual Imitation Learning via Meta-Learning[C]//Proceedings of the 1st Annual Conference on Robot Learning.
+PMLR, 2017, 78: 357--368.
+
+\bibitem{chen2019}
+Chen W, Liu Y, Kira Z, Wang Y, Huang J.
+A Closer Look at Few-shot Classification[C]//International Conference on Learning Representations.
+2019.
+
+\bibitem{chen2021}
+Chen Y, Liu Z, Xu H, Darrell T, Wang X.
+Meta-Baseline: Exploring Simple Meta-Learning for Few-Shot Learning[C]//Proceedings of the IEEE/CVF International Conference on Computer Vision.
+2021: 9062--9071.
+
+\bibitem{fu2026}
+Fu X, Xing H, Armleder S, Shen W, Wang F, Guadarrama-Olvera J R, Cheng G.
+Tactile Hide and Seek: Bimanual Object Blind Search and Retrieval via Tactile-Only Feedback[C]//2026 IEEE International Conference on Robotics and Automation.
+2026: 21617--21624. DOI: 10.1109/ICRA57385.2026.11696735.
+
+\end{thebibliography}
+
+\end{document}
