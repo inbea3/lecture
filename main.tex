@@ -96,11 +96,17 @@ These results show that successful tactile meta-learning requires a stable repre
 
 \section{研究背景与意义}
 
-触觉是机器人理解接触状态、材料属性、形状约束和受力变化的重要感知通道。在遮挡、弱光、透明物体或视野之外的接触场景中，视觉信息可能不完整，而触觉能够直接反映机器人与环境之间的物理交互。随着分布式电子皮肤、视触觉传感器和多模态力觉系统的发展，机器人可以获得比传统二值接触信号更丰富的空间压力与时序变化信息\cite{kappassov2015,luo2017}。
+触觉是机器人理解接触状态、材料属性、几何形状、滑移趋势和受力变化的重要感知通道。在遮挡、弱光、透明物体或视野之外的接触场景中，视觉信息可能不完整，而触觉能够直接测量机器人与环境之间的物理交互。早期机器人触觉研究主要关注传感材料、换能机理和阵列集成，随后逐渐扩展到覆盖手指、机械手乃至全身的电子皮肤\cite{dahiya2010,kappassov2015}。相关综述表明，触觉感知已经形成从接触检测到物体属性推断和操作反馈的完整研究链条\cite{luo2017}。
 
-现有触觉识别研究通常建立在闭集监督学习假设之上，即训练和测试共享固定物体类别，且每个类别具有较多标注数据。该设定适合验证传感器与网络的识别能力，但与机器人实际部署存在差异：机器人进入新环境后会接触训练阶段从未出现的物体，而重新采集大规模数据并训练专用分类器往往不可行。因而，机器人需要从已有物体交互中学习可迁移经验，并利用极少的新物体触觉样本快速调整感知模型。
+在传感硬件方面，机器人触觉既包括电阻式、电容式和压电式阵列，也包括把接触表面形变转换为图像的视触觉传感器。GelSight可恢复高分辨率接触几何并估计局部力与剪切信息\cite{yuan2017}；TacTip利用仿生软表面和内部标记运动获取接触形变\cite{wardcherrier2018}；DIGIT则进一步降低了高分辨率视触觉传感器的体积和制造成本，使其能够安装到多指机械手上\cite{lambeta2020}。这些进展说明，触觉数据可以同时具有空间、时间和多模态结构，但也造成不同传感器之间量纲、分辨率和数据形式差异明显。
 
-少样本学习与元学习为上述问题提供了可行框架。少样本学习以support set提供少量标注样本，并在独立query set上评价新任务泛化能力；元学习进一步通过大量训练任务学习适应机制，使模型面对新任务时能够通过少量样本和少量更新完成迁移\cite{finn2017,nichol2018}。不过，元学习在触觉领域是否真正优于普通监督迁移并非先验结论。触觉数据的样本量、任务多样性和传感器噪声可能限制从零元训练，而额外训练步数也可能被误判为元学习收益。因此，需要严格的物理物体划分、等计算量对照和机制消融。
+在感知与操作任务方面，深度模型已被用于物体和材料识别、触觉属性学习、抓取结果预测、重抓取以及灵巧操作。Gao等利用视觉与触觉数据学习材料属性表示\cite{gao2016}；Calandra等通过视觉—触觉模型预测抓取调整结果并执行重抓取\cite{calandra2018}；Falco等研究了视觉观察与机器人主动触摸之间的跨模态物体识别迁移\cite{falco2019}。近年来，自监督触觉表征进一步被用于未见物体的少样本分类和少量示范驱动的灵巧操作\cite{zambelli2021,guzey2023}。HAS数据及其原始研究则展示了分布式机器人皮肤在视觉受限物体与重量识别、双手验证和取物中的应用\cite{fu2026}。
+
+尽管上述研究推动了触觉识别与操作，许多实验仍建立在闭集监督学习假设之上，即训练和测试共享固定类别，且每类拥有较多采样。该设定适合验证传感器和编码器的识别能力，但与持续出现新物体的部署环境存在差异。真实触觉数据必须通过机器人接触、运动执行和同步记录获得，采集速度慢，且受接触位置、动作速度、传感器漂移和硬件差异影响\cite{zambelli2021,guzey2023}。因而，为每个新物体重新采集大规模数据并训练专用分类器往往不可行，机器人需要把已有物体上的经验迁移到新对象，并利用极少的新交互完成调整。
+
+少样本学习与元学习为上述问题提供了可行框架。少样本分类以support set提供少量标注样本，并在独立query set上评价新任务泛化；元学习则从多个训练任务中学习表征、度量或更新规则\cite{hospedales2022}。Matching Networks、Prototypical Networks和Relation Networks分别通过注意力匹配、类原型和可学习关系度量完成新类推断\cite{vinyals2016,snell2017,sung2018}；MAML、Meta-SGD和Reptile则学习能够经少量梯度步骤适应新任务的参数或更新方向\cite{finn2017,li2017metasgd,nichol2018}。在机器人领域，元学习已用于单次示范模仿、动力学变化适应和概率上下文驱动的策略适应\cite{finn2017robot,nagabandi2019,rakelly2019}。
+
+不过，元学习在触觉领域是否真正优于普通监督迁移并非先验结论。少样本视觉研究已经指出，充分训练的监督表征和简单分类器可能达到或超过复杂元学习算法\cite{chen2019,tian2020}；对MAML的机制分析也发现，性能可能更多来自特征复用而非大幅度的快速表征更新\cite{raghu2020}。触觉数据的任务数量更少、采集相关性更强，传感器噪声和对象差异还会进一步限制从零元训练。因此，本文不以“采用元学习”本身作为有效性证据，而要求方法在物理物体隔离、强监督预训练、相同测试适应步骤和近似训练预算下仍能获得收益。
 
 本文以真实机器人压力触觉数据为基础，研究面向未见物体的少样本适应。研究的价值包括：第一，将研究目标从闭集物体分类推进到未见物体快速适应；第二，通过物理物体级隔离避免重量变体造成的数据泄漏；第三，区分监督表征、度量式适应与参数级元适应的作用；第四，为未来从触觉感知适应扩展到操作策略适应提供实验基础。
 
@@ -124,11 +130,27 @@ These results show that successful tactile meta-learning requires a stable repre
 
 \section{相关研究现状与不足}
 
-近年来，机器人触觉研究已覆盖物体识别、材料判断、滑移检测、抓取稳定性与接触定位等任务。Hide-and-Seek工作进一步展示了视觉受限条件下基于分布式皮肤信号进行物体与重量识别的可能性，并发布了大规模真实机器人触觉数据\cite{fu2026}。然而，其主要评价仍是固定标签空间上的监督分类与在线检索，未直接研究对训练阶段完全不可见物体的少样本参数适应。
+\subsection{触觉感知、表征迁移与少样本评价}
 
-在少样本学习领域，Prototypical Networks通过计算support embedding的类中心进行分类\cite{snell2017}；MAML通过双层优化学习易于微调的参数初始化\cite{finn2017}；Reptile以一阶参数插值近似元优化，降低了实现与计算复杂度\cite{nichol2018}；Meta-Baseline则强调先进行全类别监督预训练，再开展episode式度量训练\cite{chen2021}。这些方法主要在视觉基准上验证，直接迁移到真实触觉数据可能受到任务数量不足、物理类别相关性和传感器漂移影响。
+机器人触觉研究已覆盖物体和材料识别、硬度与纹理估计、滑移检测、抓取稳定性、接触定位及触觉引导操作\cite{kappassov2015,luo2017,yuan2017}。其中，深度学习推动了从人工统计特征向端到端空间—时序表征的转变\cite{gao2016,calandra2018}，而自监督和跨模态学习则尝试减少对人工标签的依赖。Zambelli等通过视觉—触觉跨模态自监督学习触觉表征，并在模拟机械手的未见物体和姿态上进行少样本分类评价\cite{zambelli2021}；Guzey等利用机器人play数据预训练触觉编码器，再以少量示范学习灵巧操作策略\cite{guzey2023}。这类工作说明，少量目标数据能受益于可迁移表征，但研究重点通常是表征预训练或下游策略，而非显式学习新物体分类器的参数更新初始化。
 
-从任务形式看，已有触觉研究大体可以分为闭集识别、跨域迁移和在线适应三类。闭集识别关注训练标签内的泛化，适合比较传感器和编码器；跨域迁移关注不同用户、不同采集条件或不同硬件之间的分布偏移；在线适应则要求模型利用部署阶段新获得的数据改变预测。本文位于第三类，但把范围限定为新物体类别的感知适应。与普通域适应不同，元测试support带有episode内类别标签，目标不是让整体分布不可区分，而是快速建立当前5个新物体之间的决策边界。
+触觉迁移也可以跨模态或跨对象进行。Falco等把视觉域获得的对象知识迁移到主动触觉识别\cite{falco2019}；Yao等提出Structured Bayesian Meta-Learning，从多种可变形物体中学习视觉—触觉模型的结构化先验，并用少量触摸更新新植物和鞋类对象的力响应估计\cite{yao2025}。后者与本文共享“从既有对象经验快速适应新对象”的立意，但其目标是结合视觉先验估计异质可变形模型，输出连续力/力矩响应；本文则仅使用机器人皮肤力信号，在统一分类输出空间中研究参数级少样本适应。
+
+与本文更直接相关的是Zhao等提出的AFOP-ML：该方法从四通道触觉手指信号建立时域与频域特征池，通过特征优化和原型网络对未见形状、材料及力/速度扰动进行少样本识别\cite{zhao2026}。这一工作表明触觉形状与材料识别可以采用episode式元学习，但其主要适应机制仍是优化特征组合和原型分类头，且目前为预印本。本文研究的是44通道分布式机器人皮肤、真实物体轨迹和Reptile参数更新，并额外要求物理物体级外层隔离及等更新量监督对照。因此，本文的贡献不应表述为“首次将元学习用于触觉”，而应定位为对特定真实机器人数据上参数级快速适应及其成立条件的系统验证。
+
+Hide-and-Seek工作进一步展示了视觉受限条件下基于分布式皮肤信号进行物体与重量识别的可能性，并发布了大规模真实机器人触觉数据\cite{fu2026}。然而，其主要评价仍是固定标签空间上的监督分类与在线检索，未直接研究对训练阶段完全不可见物体的少样本参数适应。本文在该数据上重新定义物理物体级元训练和元测试关系，而不是复现原始闭集设置。
+
+\subsection{少样本与元学习方法的发展}
+
+少样本方法通常分为度量式、优化式和模型式三类\cite{hospedales2022}。Matching Networks把support集合与query之间的注意力匹配作为预测依据\cite{vinyals2016}；Prototypical Networks计算support embedding的类中心\cite{snell2017}；Relation Networks进一步学习非线性关系度量\cite{sung2018}。这类方法测试时通常不更新或只少量更新编码器，优势是低方差和计算稳定。优化式方法中，MAML通过双层优化学习易于微调的初始化\cite{finn2017}，Meta-SGD同时学习初始化、更新方向和逐参数学习率\cite{li2017metasgd}，Reptile则以一阶参数插值近似元优化，降低高阶梯度带来的实现与计算成本\cite{nichol2018}。
+
+方法复杂度并不保证新类性能。Chen等发现一致的骨干网络、数据增强和训练配置会显著改变不同少样本算法的相对结论\cite{chen2019}；Tian等显示良好监督表征加简单线性分类器可以超过多种元学习方法\cite{tian2020}；ANIL分析进一步强调MAML中的特征复用作用\cite{raghu2020}。Meta-Baseline因此采用“先全类别监督预训练、再episode式度量训练”的两阶段策略\cite{chen2021}。这些结果直接支持本文把充分监督预训练、Prototype和等更新量微调作为强基线，而不是只把Reptile与随机初始化模型比较。
+
+\subsection{机器人快速适应与本文研究位置}
+
+从任务形式看，触觉学习可以区分为闭集识别、表征迁移、跨域适应和在线任务适应。闭集识别关注固定标签内泛化；表征迁移把已有编码器用于少量下游样本；跨域适应处理不同硬件、动作或采集条件造成的分布偏移；在线任务适应则要求模型利用部署阶段获得的新数据改变当前预测。本文位于最后一类，但把范围限定为新物体类别的触觉感知适应。与无监督域适应不同，元测试support带有episode内类别标签，目标不是让源域与目标域整体不可区分，而是快速建立当前5个新物体之间的决策边界。
+
+在更广泛的机器人学习中，MAML式元模仿可由单次演示适应新操作任务\cite{finn2017robot}，基于模型的元强化学习可针对地形、负载或机器人损伤快速修正动力学模型\cite{nagabandi2019}，PEARL则通过概率上下文变量推断当前任务并实现离策略快速适应\cite{rakelly2019}。这些研究证明了“利用少量新经验改变机器人模型或策略”的可行性，但大多采用视觉、状态或奖励反馈，不能直接回答分布式触觉分类中的support信息是否足够。
 
 从适应机制看，Prototype不更新编码器参数，优势是稳定且计算简单；MAML、FOMAML和Reptile允许参数更新，更适合研究“模型是否学会如何微调”；监督微调则是必须保留的非元学习参照。许多元学习实验只与随机初始化或训练量较少的微调比较，容易把良好预训练、更多梯度步数和元目标的影响混在一起。本文通过等更新量监督控制与监督Prototype强基线，把“参数级适应收益”和“绝对识别性能”分开报告。
 
@@ -144,6 +166,8 @@ These results show that successful tactile meta-learning requires a stable repre
     \midrule
     闭集触觉分类 & 类别集合相同 & 通常无独立support & 不能评价完全未见物体\\
     监督迁移学习 & 预训练类别与新类不同 & 用于普通微调 & 未显式学习任务级更新结构\\
+    触觉原型元学习\cite{zhao2026} & 未见形状或材料 & 更新特征选择或原型头 & 非分布式机器人皮肤的参数初始化\\
+    结构化贝叶斯元学习\cite{yao2025} & 新可变形对象 & 更新模型参数后验 & 依赖视觉先验和异质物理结构\\
     Prototype少样本 & 新类episode & 估计embedding类中心 & 不改变编码器参数\\
     从零优化式元学习 & 新类episode & 驱动参数内循环 & 小规模触觉任务上表征可能不足\\
     本文Pretrain-Reptile & 物理物体级隔离 & 5步更新预训练初始化 & 同时检验预训练、元组织和空间结构\\
@@ -151,7 +175,7 @@ These results show that successful tactile meta-learning requires a stable repre
   \end{tabularx}
 \end{table}
 
-综上，现有研究存在三项与本文直接相关的不足：其一，训练测试划分经常没有以物理物体为最小隔离单位；其二，元学习方法常与训练量较少的监督基线比较，难以排除计算预算差异；其三，模型性能提升很少结合触觉空间结构消融进行解释。本文围绕这些不足设计实验。
+综上，已有研究已经覆盖触觉少样本表征、原型元学习、视觉—触觉贝叶斯更新和机器人策略快速适应，因而本文不存在“完全无人研究”的空白。仍待系统验证的是：在同一真实机器人分布式触觉数据上，参数级元初始化能否在物理物体严格隔离后超过充分监督微调；该优势能否在匹配更新预算后保留；以及收益是否依赖44通道空间结构。本文围绕这些可检验问题设计实验，而不以方法名称的新颖性代替实证贡献。
 
 \section{研究内容与主要贡献}
 
@@ -191,7 +215,7 @@ These results show that successful tactile meta-learning requires a stable repre
 
 \section{机器人触觉感知}
 
-机器人触觉传感器通过测量接触压力、剪切力、距离、振动或表面形变，将局部物理交互转换为可计算信号。与单点力传感器相比，分布式触觉皮肤能够保留接触位置和受力分布，因此同一总力在不同物体形状、接触姿态与滑动状态下可能产生不同空间模式。触觉轨迹还具有明显时序性：接近、初始接触、持续推动和离开阶段所反映的物理过程不同。
+机器人触觉传感器通过测量接触压力、剪切力、距离、振动或表面形变，将局部物理交互转换为可计算信号\cite{dahiya2010,kappassov2015}。与单点力传感器相比，分布式触觉皮肤能够保留接触位置和受力分布，因此同一总力在不同物体形状、接触姿态与滑动状态下可能产生不同空间模式。视触觉传感器进一步把软表面形变编码为高分辨率图像，使接触几何、切向位移和局部形变能够被卷积模型处理\cite{yuan2017,wardcherrier2018,lambeta2020}。触觉轨迹还具有明显时序性：接近、初始接触、持续推动和离开阶段所反映的物理过程不同。
 
 设一条触觉轨迹为
 \begin{equation}
@@ -201,7 +225,7 @@ These results show that successful tactile meta-learning requires a stable repre
 
 \subsection{触觉信号的空间性与时序性}
 
-分布式触觉与普通低维力传感的主要差别，在于多个通道共同刻画接触在机器人表面的展开方式。设$\mathbf{x}_t=[x_{t,1},\ldots,x_{t,C}]^\mathsf{T}$，则总压力$\sum_c x_{t,c}$只能描述整体受力水平，通道之间的相对大小还反映接触位置、物体曲率、机器人姿态以及受力传播路径。两个物体即使产生相近总压力，也可能在局部通道上形成完全不同的响应模式。因此，把44个通道提前平均会丢失可能用于区分新物体的重要空间信息。
+分布式触觉与普通低维力传感的主要差别，在于多个通道共同刻画接触在机器人表面的展开方式\cite{luo2017}。设$\mathbf{x}_t=[x_{t,1},\ldots,x_{t,C}]^\mathsf{T}$，则总压力$\sum_c x_{t,c}$只能描述整体受力水平，通道之间的相对大小还反映接触位置、物体曲率、机器人姿态以及受力传播路径。两个物体即使产生相近总压力，也可能在局部通道上形成完全不同的响应模式。因此，把44个通道提前平均会丢失可能用于区分新物体的重要空间信息。
 
 时序维度反映交互过程。机器人接近物体时多数通道处于基线；接触建立后局部通道快速上升；推动、挤压或滑动过程中接触区域和压力幅度继续变化；交互结束时信号逐步回落。理想模型应当同时利用空间分布和动态变化。然而，真实轨迹长度、速度和接触时刻并不完全对齐，直接使用序列网络会增加估计难度。基于此，本文将通道统计表示作为主方案，把固定长度时序卷积作为消融，用实验证据而非先验偏好判断动态网络是否带来额外收益。
 
@@ -211,7 +235,7 @@ These results show that successful tactile meta-learning requires a stable repre
 
 \section{少样本任务定义}
 
-一个$N$-way $K$-shot任务包含$N$个类别，每个类别在support set中提供$K$个样本。记任务$\tau$的support与query集合分别为$\mathcal{S}_{\tau}$和$\mathcal{Q}_{\tau}$。模型只能使用$\mathcal{S}_{\tau}$完成类别表征或参数更新，并在$\mathcal{Q}_{\tau}$上评价泛化性能。本文固定$N=5$，并令$K\in\{1,2,5\}$。
+一个$N$-way $K$-shot任务包含$N$个类别，每个类别在support set中提供$K$个样本\cite{vinyals2016,snell2017,hospedales2022}。记任务$\tau$的support与query集合分别为$\mathcal{S}_{\tau}$和$\mathcal{Q}_{\tau}$。模型只能使用$\mathcal{S}_{\tau}$完成类别表征或参数更新，并在$\mathcal{Q}_{\tau}$上评价泛化性能。本文固定$N=5$，并令$K\in\{1,2,5\}$。
 
 少样本评价的关键不是episode数量本身，而是新任务是否真正独立于训练任务。如果同一物理物体的重量变体同时出现在元训练和元测试中，模型可能利用物体固有形状或传感器模式，从而高估对未见物体的适应能力。因此，本文以物理物体而非标签字符串作为外层划分单位。
 
@@ -226,9 +250,9 @@ shot数表达的是每个类别可用的完整轨迹数量。1-shot任务只有5
 
 \section{迁移学习、度量学习与元学习的关系}
 
-监督迁移学习首先在已知类别上训练编码器，再在新类别support上建立分类头或微调参数。其优势是能够充分利用所有训练轨迹学习稳定表示，缺点是训练目标没有显式模拟“只有$K$个样本时如何更新”。度量式少样本学习将适应过程简化为embedding空间中的距离比较，通常参数方差较小；优化式元学习则直接把少量梯度更新纳入训练目标，目标是获得易于微调的初始化。
+监督迁移学习首先在已知类别上训练编码器，再在新类别support上建立分类头或微调参数。其优势是能够充分利用所有训练轨迹学习稳定表示，缺点是训练目标没有显式模拟“只有$K$个样本时如何更新”。度量式少样本学习将适应过程简化为embedding空间中的距离或关系比较\cite{vinyals2016,snell2017,sung2018}，通常参数方差较小；优化式元学习则直接把少量梯度更新纳入训练目标，目标是获得易于微调的初始化\cite{finn2017,li2017metasgd,nichol2018}。
 
-三类方法并非互斥。Meta-Baseline把监督预训练与episode式度量训练结合；本文的Pretrain-Reptile则把监督预训练与优化式元训练结合。共同思想是先解决“表征是否有用”，再解决“表征如何面向少样本任务组织”。在物体数有限的机器人数据上，这种分阶段设计往往比从随机参数同时学习表征和适应规则更稳健。表\ref{tab:methodrelation}概括本文比较方法回答的不同问题。
+三类方法并非互斥。Meta-Baseline把监督预训练与episode式度量训练结合\cite{chen2021}；本文的Pretrain-Reptile则把监督预训练与优化式元训练结合。共同思想是先解决“表征是否有用”，再解决“表征如何面向少样本任务组织”。强监督表示在少样本视觉基准上的竞争力\cite{chen2019,tian2020}以及ANIL对特征复用的分析\cite{raghu2020}都说明，不能把表征学习与适应算法混为同一贡献。在物体数有限的机器人数据上，分阶段设计因此比从随机参数同时学习表征和适应规则更稳健。表\ref{tab:methodrelation}概括本文比较方法回答的不同问题。
 
 \begin{table}[H]
   \centering
@@ -249,7 +273,7 @@ shot数表达的是每个类别可用的完整轨迹数量。1-shot任务只有5
 
 \section{度量式元学习}
 
-Prototypical Networks将样本映射到embedding空间，并以每个类别support embedding的均值作为原型：
+度量式元学习通过学习可迁移的embedding和比较规则完成新类推断。Matching Networks使用support上的注意力加权近邻\cite{vinyals2016}，Relation Networks学习非线性关系分数\cite{sung2018}，而Prototypical Networks以每个类别support embedding的均值作为原型\cite{snell2017}：
 \begin{equation}
   \mathbf{c}_k=\frac{1}{|\mathcal{S}_k|}\sum_{(\mathbf{x}_i,y_i)\in\mathcal{S}_k}f_{\theta}(\mathbf{x}_i).
 \end{equation}
@@ -257,11 +281,11 @@ query样本根据其embedding到各原型的距离进行分类。该方法不在
 
 \section{优化式元学习与Reptile}
 
-MAML寻找一个参数初始化$\theta$，使模型在新任务上经过少量梯度更新后能够获得较低query损失。任务$\tau$的一步内层更新可写为
+MAML寻找一个参数初始化$\theta$，使模型在新任务上经过少量梯度更新后能够获得较低query损失\cite{finn2017}。Meta-SGD在此基础上还学习逐参数更新方向和步长\cite{li2017metasgd}；FOMAML与Reptile则通过去除二阶项或参数差值更新降低计算成本\cite{nichol2018}。任务$\tau$的一步内层更新可写为
 \begin{equation}
   \theta'_{\tau}=\theta-\alpha\nabla_{\theta}\mathcal{L}_{\mathcal{S}_{\tau}}(\theta),
 \end{equation}
-外层目标为最小化$\mathcal{L}_{\mathcal{Q}_{\tau}}(\theta'_{\tau})$。完整MAML需要通过内层更新计算高阶梯度，计算和实现成本较高。
+外层目标为最小化$\mathcal{L}_{\mathcal{Q}_{\tau}}(\theta'_{\tau})$。完整MAML需要通过内层更新计算高阶梯度，计算和实现成本较高。Raghu等提出的ANIL只在内循环更新任务头，并发现MAML在若干基准上的优势很大程度来自共享特征复用\cite{raghu2020}。这并不否定参数适应，而是提示实验必须区分“预训练表征好”与“更新初始化好”。
 
 Reptile采用一阶近似。对任务$\tau$从$\theta$出发执行若干步普通优化得到$\widetilde{\theta}_{\tau}$，再执行
 \begin{equation}
@@ -276,7 +300,7 @@ Reptile采用一阶近似。对任务$\tau$从$\theta$出发执行若干步普�
 
 \subsection{对象隔离与信息泄漏}
 
-少样本实验至少存在三种泄漏风险。第一种是样本泄漏，即同一轨迹或其连续帧同时进入support与query；第二种是对象泄漏，即同一物理物体的不同重量或标签变体跨越元训练与元测试；第三种是统计泄漏，即使用测试物体计算特征标准化、PCA或特征选择参数。本文分别通过轨迹级样本、物理物体分组和折内训练统计量解决这些问题。
+少样本实验至少存在三种泄漏风险。第一种是样本泄漏，即同一轨迹或其连续帧同时进入support与query；第二种是对象泄漏，即同一物理物体的不同重量或标签变体跨越元训练与元测试；第三种是统计泄漏，即使用测试物体计算特征标准化、PCA或特征选择参数。少样本基准研究已经表明，划分、数据增强、骨干网络和训练细节足以显著改变算法排序\cite{chen2019}。本文分别通过轨迹级样本、物理物体分组和折内训练统计量控制上述风险。
 
 \subsection{比较预算与适应预算}
 
@@ -937,6 +961,11 @@ HAS来自单一机器人平台、固定传感配置和特定交互流程。模�
 %==================== 参考文献 ====================
 \begin{thebibliography}{99}
 
+\bibitem{dahiya2010}
+Dahiya R S, Metta G, Valle M, Sandini G.
+Tactile Sensing---From Humans to Humanoids[J].
+IEEE Transactions on Robotics, 2010, 26(1): 1--20. DOI: 10.1109/TRO.2009.2033627.
+
 \bibitem{kappassov2015}
 Kappassov Z, Corrales J A, Perdereau V.
 Tactile sensing in dexterous robot hands---Review[J].
@@ -947,15 +976,85 @@ Luo S, Bimbo J, Dahiya R, Liu H.
 Robotic tactile perception of object properties: A review[J].
 Mechatronics, 2017, 48: 54--67.
 
+\bibitem{yuan2017}
+Yuan W, Dong S, Adelson E H.
+GelSight: High-Resolution Robot Tactile Sensors for Estimating Geometry and Force[J].
+Sensors, 2017, 17(12): 2762. DOI: 10.3390/s17122762.
+
+\bibitem{wardcherrier2018}
+Ward-Cherrier B, Pestell N, Cramphorn L, et al.
+The TacTip Family: Soft Optical Tactile Sensors with 3D-Printed Biomimetic Morphologies[J].
+Soft Robotics, 2018, 5(2): 216--227. DOI: 10.1089/soro.2017.0052.
+
+\bibitem{lambeta2020}
+Lambeta M, Chou P W, Tian S, et al.
+DIGIT: A Novel Design for a Low-Cost Compact High-Resolution Tactile Sensor with Application to In-Hand Manipulation[J].
+IEEE Robotics and Automation Letters, 2020, 5(3): 3838--3845. DOI: 10.1109/LRA.2020.2977257.
+
+\bibitem{gao2016}
+Gao Y, Hendricks L A, Kuchenbecker K J, Darrell T.
+Deep Learning for Tactile Understanding from Visual and Haptic Data[C]//2016 IEEE International Conference on Robotics and Automation.
+2016: 536--543. DOI: 10.1109/ICRA.2016.7487176.
+
+\bibitem{calandra2018}
+Calandra R, Owens A, Jayaraman D, et al.
+More Than a Feeling: Learning to Grasp and Regrasp Using Vision and Touch[J].
+IEEE Robotics and Automation Letters, 2018, 3(4): 3300--3307. DOI: 10.1109/LRA.2018.2852779.
+
+\bibitem{falco2019}
+Falco P, Lu S, Natale C, Pirozzi S, Lee D.
+A Transfer Learning Approach to Cross-Modal Object Recognition: From Visual Observation to Robotic Haptic Exploration[J].
+IEEE Transactions on Robotics, 2019, 35(4): 987--998. DOI: 10.1109/TRO.2019.2914772.
+
+\bibitem{zambelli2021}
+Zambelli M, Aytar Y, Visin F, Zhou Y, Hadsell R.
+Learning Rich Touch Representations through Cross-Modal Self-Supervision[C]//Proceedings of the 2020 Conference on Robot Learning.
+PMLR, 2021, 155: 1415--1425.
+
+\bibitem{guzey2023}
+Guzey I, Evans B, Chintala S, Pinto L.
+Dexterity from Touch: Self-Supervised Pre-Training of Tactile Representations with Robotic Play[C]//Proceedings of the 7th Conference on Robot Learning.
+PMLR, 2023, 229: 3142--3166.
+
+\bibitem{yao2025}
+Yao S, Zhu Y, Hauser K.
+Structured Bayesian Meta-Learning for Data-Efficient Visual-Tactile Model Estimation[C]//Proceedings of the 8th Conference on Robot Learning.
+PMLR, 2025, 270: 3072--3093.
+
+\bibitem{zhao2026}
+Zhao H, Yang W, Chen Y, Wang Z, Liu B, Qin L.
+Tactile Recognition of Both Shapes and Materials with Automatic Feature Optimization-Enabled Meta Learning[EB/OL].
+arXiv:2603.08423, 2026.
+
+\bibitem{hospedales2022}
+Hospedales T, Antoniou A, Micaelli P, Storkey A.
+Meta-Learning in Neural Networks: A Survey[J].
+IEEE Transactions on Pattern Analysis and Machine Intelligence, 2022, 44(9): 5149--5169. DOI: 10.1109/TPAMI.2021.3079209.
+
+\bibitem{vinyals2016}
+Vinyals O, Blundell C, Lillicrap T, Kavukcuoglu K, Wierstra D.
+Matching Networks for One Shot Learning[C]//Advances in Neural Information Processing Systems.
+2016, 29.
+
 \bibitem{snell2017}
 Snell J, Swersky K, Zemel R.
 Prototypical Networks for Few-shot Learning[C]//Advances in Neural Information Processing Systems.
 2017, 30.
 
+\bibitem{sung2018}
+Sung F, Yang Y, Zhang L, Xiang T, Torr P H S, Hospedales T M.
+Learning to Compare: Relation Network for Few-Shot Learning[C]//2018 IEEE/CVF Conference on Computer Vision and Pattern Recognition.
+2018: 1199--1208. DOI: 10.1109/CVPR.2018.00131.
+
 \bibitem{finn2017}
 Finn C, Abbeel P, Levine S.
 Model-Agnostic Meta-Learning for Fast Adaptation of Deep Networks[C]//Proceedings of the 34th International Conference on Machine Learning.
 PMLR, 2017, 70: 1126--1135.
+
+\bibitem{li2017metasgd}
+Li Z, Zhou F, Chen F, Li H.
+Meta-SGD: Learning to Learn Quickly for Few-Shot Learning[EB/OL].
+arXiv:1707.09835, 2017.
 
 \bibitem{nichol2018}
 Nichol A, Achiam J, Schulman J.
@@ -967,10 +1066,30 @@ Finn C, Yu T, Zhang T, Abbeel P, Levine S.
 One-Shot Visual Imitation Learning via Meta-Learning[C]//Proceedings of the 1st Annual Conference on Robot Learning.
 PMLR, 2017, 78: 357--368.
 
+\bibitem{nagabandi2019}
+Nagabandi A, Clavera I, Liu S, et al.
+Learning to Adapt in Dynamic, Real-World Environments through Meta-Reinforcement Learning[C]//International Conference on Learning Representations.
+2019.
+
+\bibitem{rakelly2019}
+Rakelly K, Zhou A, Finn C, Levine S, Quillen D.
+Efficient Off-Policy Meta-Reinforcement Learning via Probabilistic Context Variables[C]//Proceedings of the 36th International Conference on Machine Learning.
+PMLR, 2019, 97: 5331--5340.
+
 \bibitem{chen2019}
 Chen W, Liu Y, Kira Z, Wang Y, Huang J.
 A Closer Look at Few-shot Classification[C]//International Conference on Learning Representations.
 2019.
+
+\bibitem{tian2020}
+Tian Y, Wang Y, Krishnan D, Tenenbaum J B, Isola P.
+Rethinking Few-Shot Image Classification: A Good Embedding Is All You Need?[C]//Computer Vision---ECCV 2020.
+Springer, 2020: 266--282.
+
+\bibitem{raghu2020}
+Raghu A, Raghu M, Bengio S, Vinyals O.
+Rapid Learning or Feature Reuse? Towards Understanding the Effectiveness of MAML[C]//International Conference on Learning Representations.
+2020.
 
 \bibitem{chen2021}
 Chen Y, Liu Z, Xu H, Darrell T, Wang X.
