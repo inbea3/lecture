@@ -66,7 +66,7 @@
 
 本文基于TUM-ICS发布的Hide-and-Seek（HAS）真实机器人触觉数据开展研究。首先，对数据集进行轨迹级质量评估，以完整机器人交互轨迹作为独立样本，将同一物理物体的不同重量变体归入同一组，并按物理物体进行严格的五折隔离，从而避免同一物体跨越元训练集与元测试集。其次，从44通道压力信号中提取均值、标准差、最大值、分位数、接触比例及轨迹阶段变化等309维结构特征，同时构建$64\times44$时序表示用于动态模型消融。再次，提出一种监督预训练与shot-specific Reptile相结合的参数级少样本适应方法：模型先在已知物体上学习稳定的触觉表征，再通过按shot数分别组织的Reptile元任务学习易于快速更新的参数初始化，最后在未见物体support set上执行少量梯度步骤完成适应。
 
-实验采用5-way 1-shot、2-shot和5-shot协议，以5个物理物体折作为主要泛化与不确定性分析单位，并进行3次独立训练重复。统计分析区分物体折、训练重复和episode三个层级，以配对准确率差作为主要效应量，避免把重复构造的episode误当作独立研究对象。结果表明，从零开始训练的Reptile仅取得约30\%的准确率；监督预训练后的Reptile分别取得54.47\%、61.22\%和66.49\%，相比等更新量监督微调分别提高6.77、8.20和10.90个百分点，且5个物体折的差值方向一致。空间结构消融显示，保留44通道结构相对空间池化表示提高18.77至26.86个百分点。与此同时，Prototype类方法在部分设置下仍具有更高的绝对准确率，说明参数级适应与度量式适应具有不同优势。
+实验采用5-way 1-shot、2-shot和5-shot协议，以5个物理物体折作为主要泛化单位，并进行3次独立训练重复。统计分析进一步保留225,000条query级预测，采用物体级整群Bootstrap、物体聚类二项GEE和逐一删除物体分析处理相关性并检验稳健性。结果表明，从零开始训练的Reptile仅取得约30\%的准确率；监督预训练后的Reptile分别取得54.43\%、61.24\%和66.47\%，相比等更新量监督微调分别提高6.87、7.90和10.56个百分点，且5个物体折的差值方向一致。物体等权分析中，33个物体分别有30、32和29个获得正向差值。空间结构消融显示，保留44通道结构相对空间池化表示提高18.77至26.86个百分点。与此同时，Prototype类方法在部分设置下仍具有更高的绝对准确率，说明参数级适应与度量式适应具有不同优势。
 
 本文结果说明，触觉少样本适应不能简单依赖从零元训练；监督预训练提供稳定表征，Reptile则进一步学习与少样本更新过程匹配的参数初始化。该研究为机器人在有限触觉经验下理解未见物体提供了可重复的评价设计和经验依据。
 
@@ -80,7 +80,7 @@ Robots operating in unstructured environments often need to understand contacted
 
 Experiments are conducted on the TUM-ICS Hide-and-Seek dataset collected with a real tactile robot. Complete interaction trajectories are treated as independent samples. Weight variants of the same physical object are grouped together, and all outer splits are constructed at the physical-object level to prevent object leakage between meta-training and meta-testing. A 309-dimensional structural representation is extracted from 44 pressure channels, including channel-wise statistics, contact ratios, quantiles, and coarse trajectory-stage variations. A resampled $64\times44$ temporal representation is additionally constructed for temporal ablations. The proposed method combines supervised representation pre-training with shot-specific Reptile meta-learning. Supervised pre-training first provides a stable tactile representation, after which Reptile learns an initialization that can be updated efficiently from a small support set of an unseen object.
 
-Evaluation follows a 5-way 1/2/5-shot protocol with five physical-object folds and three independent training repetitions. The statistical analysis distinguishes object folds, training repetitions, and resampled episodes, and uses paired accuracy differences as the primary effect measure so that repeated episodes are not treated as independent experimental units. Reptile trained from scratch achieves only about 30\% accuracy. Pre-trained Reptile reaches 54.47\%, 61.22\%, and 66.49\% in the 1-shot, 2-shot, and 5-shot settings, exceeding an update-matched supervised fine-tuning baseline by 6.77, 8.20, and 10.90 percentage points. The direction of the paired difference is consistent across all five object folds. Spatial ablation shows gains of 18.77--26.86 percentage points from retaining the 44-channel structure rather than spatially pooling it. Prototype-based methods retain higher absolute accuracy in some settings, indicating complementary strengths between metric-based inference and parameter-level adaptation.
+Evaluation follows a 5-way 1/2/5-shot protocol with five physical-object folds and three independent training repetitions. A total of 225,000 query-level predictions are analyzed using an object-cluster bootstrap, object-clustered binomial GEE, and leave-one-object-out sensitivity analysis. Reptile trained from scratch achieves only about 30\% accuracy. Pre-trained Reptile reaches 54.43\%, 61.24\%, and 66.47\% in the 1-shot, 2-shot, and 5-shot settings, exceeding an update-matched supervised fine-tuning baseline by 6.87, 7.90, and 10.56 percentage points. The paired difference is positive in all five folds and in 30, 32, and 29 of the 33 physical objects, respectively. Spatial ablation shows gains of 18.77--26.86 percentage points from retaining the 44-channel structure rather than spatially pooling it. Prototype-based methods retain higher absolute accuracy in some settings, indicating complementary strengths between metric-based inference and parameter-level adaptation.
 
 These results show that successful tactile meta-learning requires a stable representation learned from known objects, while Reptile contributes a task-organized initialization for fast parameter adaptation. The study provides a repeatable evaluation design and empirical evidence for few-shot tactile adaptation to unseen physical objects.
 
@@ -190,7 +190,7 @@ Hide-and-Seek工作进一步展示了视觉受限条件下基于分布式皮肤�
   \item 提出监督预训练与shot-specific Reptile结合的参数级适应方法，并与监督微调、Prototype、ProtoNet和MetaBaseline比较；
   \item 设置增加相同梯度更新步数的强监督控制，检验收益是否来自元任务组织；
   \item 通过空间池化、从零Reptile、时序CNN和融合模型分析方法成立条件与局限；
-  \item 建立以物理物体折为主要推断单位的分层聚合与配对比较方法，区分独立对象、训练重复和episode重采样。
+  \item 建立以物理物体为主要泛化单位的统计评价方案，结合配对效应、物体整群Bootstrap、物体聚类GEE和逐一删除物体分析区分对象差异与重复测量。
 \end{enumerate}
 
 上述内容分别对应数据样本构建、触觉特征表示、少样本适应建模、对照实验和统计评价五个环节，形成从研究对象界定到结果解释的完整分析过程。
@@ -202,7 +202,7 @@ Hide-and-Seek工作进一步展示了视觉受限条件下基于分布式皮肤�
 \begin{enumerate}[leftmargin=2em]
   \item \textbf{面向未见物体重新构造触觉少样本任务。}针对HAS原始研究以固定标签空间监督识别为主的设定，本文将同一物理物体的重量变体合并为不可分割的组，以完整交互轨迹作为最小样本，并在物理物体层建立外层五折划分。在保留官方训练与测试轨迹作为support/query来源的同时，使当前测试物体完全不参与监督预训练和元训练。该设计把公开数据转化为能够检验“已知物体经验能否迁移到未见物体”的少样本任务，并降低帧级随机划分和重量变体跨折造成的乐观偏差。
 
-  \item \textbf{建立与数据层级相一致的元学习统计评价方案。}本文区分帧、轨迹、物理物体、训练重复和episode的不同作用，不把重复抽样得到的大量episode直接视为独立研究对象；以物体折为主要汇总单位，以相同测试任务上的配对准确率差为核心效应量，同时报告描述性折级区间和差值方向。该方案将应用统计中的重复测量、配对比较和层级聚合思想用于触觉元学习评价，使结论的统计单位与“泛化到新物体”的研究目标保持一致。
+  \item \textbf{建立与数据层级相一致的元学习统计评价方案。}本文区分帧、轨迹、物理物体、训练重复、episode和query轨迹的不同作用，不把重复抽样得到的大量episode直接视为独立研究对象；在配对准确率差之外，采用物体聚类二项GEE、物体级整群Bootstrap和逐一删除物体分析进行效应估计与敏感性检验。该方案将应用统计中的相关数据分析、配对比较和整群重采样用于触觉元学习评价，使结论的统计单位与“泛化到新物体”的研究目标保持一致。
 
   \item \textbf{构建监督表征、元任务组织与触觉结构消融相结合的证据链。}针对物理物体数量有限、从零元训练表征不稳定的问题，本文采用监督预训练与shot-specific Reptile相结合的参数适应方案，并设置具有相同测试更新步数及匹配训练更新量的监督微调对照。进一步通过从零Reptile、Prototype类方法、44通道空间池化及时序模型比较，分别考察收益是否依赖预训练、是否来自额外更新以及模型利用何种触觉信息。该贡献属于针对现有方法的组合设计和条件验证，其价值在于说明方法何时有效及其局限，而非将Reptile本身作为算法创新。
 \end{enumerate}
@@ -339,13 +339,33 @@ Reptile采用一阶近似。对任务$\tau$从$\theta$出发执行若干步普�
 \end{equation}
 其中$\overline{A}_{m,f,K}$先对同一折内的训练重复和episode求平均。由于两个方法共享测试任务，配对差能够消除部分由物体难度和episode构成造成的波动。除平均差外，本文同时报告各折差值方向，以识别总体均值是否由少数物体折驱动。
 
+\subsection{相关二项结局的边际模型与层级模型}
+
+为利用单条query预测中保留的二项信息，设$Y_i=1$表示第$i$条query被正确分类，否则$Y_i=0$。本文以广义估计方程（generalized estimating equation，GEE）作为主要回归分析，将物理物体作为聚类单位，并采用稳健协方差估计\cite{liang1986}。边际均值模型写为
+\begin{equation}
+  \begin{aligned}
+  \operatorname{logit}\{\Pr(Y_i=1)\}
+  ={}&\beta_0+\beta_1 M_i+\beta_2 I(K_i=2)+\beta_3 I(K_i=5)\\
+     &+\beta_4 M_iI(K_i=2)+\beta_5 M_iI(K_i=5)
+       +\bm{\gamma}^{\mathsf T}\mathbf{R}_i,
+  \end{aligned}
+  \label{eq:gee}
+\end{equation}
+其中$M_i=1$表示Pretrain-Reptile，$M_i=0$表示等更新量监督微调，$K_i$为shot数，$\mathbf{R}_i$表示3次训练重复的区组变量。由于训练重复只有3个水平，本文将其作为固定区组效应，而不单独估计随机效应方差。$\beta_1$描述1-shot条件下的方法差异，$\beta_4$和$\beta_5$描述方法效应相对1-shot在2-shot和5-shot下的变化。为便于应用解释，论文将log odds进一步转换为各shot下的调整正确概率及概率差。
+
+本文还探索了带物理物体、episode和query轨迹随机截距的二项广义线性混合模型\cite{breslow1993}，并进一步尝试删除query轨迹随机截距的简化模型。由于225,000条观测对应大量交叉随机效应，完整模型和简化模型的变分优化均未达到预设收敛标准。为避免把未收敛估计误作正式证据，论文不报告其系数或区间，也不将混合模型列为主要分析。层级相关性最终由物体聚类GEE处理，物体级Bootstrap和逐一删除分析用于检验结论对汇总单位及异常对象的敏感性。
+
+\subsection{物体级Bootstrap与敏感性分析}
+
+为使重采样单位与“推广到新物体”的目标一致，本文先计算每个物理物体在两种方法下的平均正确率及配对差，再以33个物体为整群进行20,000次Bootstrap重采样\cite{efron1993}。每次重采样均同时保留同一物体的两种方法结果，避免破坏配对关系。除物体等权结果外，论文同时比较折等权汇总、物体聚类GEE以及逐一删除单个物体后的估计范围。若不同聚合方式均给出相同方向，且删除任一物体均不改变结论，则方法效应不太可能由某一折或某一异常物体单独驱动。
+
 \subsection{不确定性与解释边界}
 
 本文每个shot生成1,500个测试episode，但这些episode由33个物理物体反复组合而来。若直接把1,500个准确率视为独立观察，标准误会被显著低估。实验因此先在每个外层物体折内聚合episode与训练重复，再以5个折为重采样单位计算描述性bootstrap区间\cite{efron1993}。由于交叉验证各折的训练集相互重叠，其误差估计并非独立，且不存在普遍适用的无偏方差估计量\cite{bengio2004}。因此，本文区间只用于描述当前五组物体上的异质性，不进行基于大样本近似的显著性宣称；多方法比较也侧重效应量、方向一致性和预先确定的主比较，而非逐单元追求$p$值\cite{demsar2006}。
 
 \section{本章小结}
 
-度量式方法通过support类中心完成稳健推断，优化式方法则显式学习可快速更新的参数初始化。二者回答的问题不同：前者关注embedding空间中的新类分离，后者关注少量样本驱动的模型参数变化。本文在统一物体划分下同时评价两类方法，并将Reptile与具有相同测试微调过程的监督基线进行重点比较。
+度量式方法通过support类中心完成稳健推断，优化式方法则显式学习可快速更新的参数初始化。二者回答的问题不同：前者关注embedding空间中的新类分离，后者关注少量样本驱动的模型参数变化。本文在统一物体划分下同时评价两类方法，并将Reptile与具有相同测试微调过程的监督基线进行重点比较；统计上则结合配对差、物体级Bootstrap、物体聚类GEE与逐一删除分析处理重复query和对象异质性。
 
 %==================== 第三章 ====================
 \chapter{触觉数据质量评估与元学习样本构建}
@@ -720,6 +740,8 @@ Reptile的额外训练主要发生在元训练阶段，测试适应统一为5步
 \end{equation}
 论文报告$\Delta$的折级均值、对5个折进行重采样得到的描述性95\%区间，以及$\Delta_{f,K}>0$的折数。由于只有5个外层折，且交叉验证训练集相互重叠，该区间不能解释为常规独立样本条件下的总体置信区间\cite{bengio2004}；“5/5折提升”仅用于补充效应方向，说明当前结果并非由单个容易折驱动。
 
+针对Pretrain-Reptile与等更新量监督微调这一主要比较，本文进一步保存单条query的二项结局、物理物体、episode、query轨迹和训练重复标识，并按照式\eqref{eq:gee}拟合物体聚类GEE。稳健性分析包括33个物体的整群Bootstrap和逐一删除物体；随机截距二项混合模型因变分优化未达到收敛标准，不纳入正式效应估计。训练重复仅有3个水平，因此作为固定区组变量纳入回归。上述扩展分析用于检验折级结论是否对统计单位和相关结构设定敏感。
+
 \subsection{基线选择依据}
 
 本文没有只选择较弱的随机初始化网络作为基线。原始特征Prototype与PCA Prototype检验简单距离方法能达到的水平；监督编码器Prototype检验全局判别表征；MetaBaseline检验episode式度量训练；普通监督微调与等更新量监督微调检验参数级适应；从零Reptile检验元学习是否能独立完成表征学习。多层基线使实验能够区分三个问题：数据是否可分、预训练是否重要、元任务组织是否额外有用。
@@ -728,13 +750,13 @@ Reptile的额外训练主要发生在元训练阶段，测试适应统一为5步
 
 \subsection{研究问题与实验对应}
 
-RQ1通过样本质量评估和物理物体折完整性验证回答；RQ2通过Pretrain-Reptile与普通监督微调比较回答；RQ3通过从零Reptile与Pretrain-Reptile比较回答；RQ4通过44通道完整结构与空间池化比较回答；RQ5通过统计、时序和融合编码器比较回答；RQ6通过折级配对效应、描述性区间和提升折数回答。
+RQ1通过样本质量评估和物理物体折完整性验证回答；RQ2通过Pretrain-Reptile与普通监督微调比较回答；RQ3通过从零Reptile与Pretrain-Reptile比较回答；RQ4通过44通道完整结构与空间池化比较回答；RQ5通过统计、时序和融合编码器比较回答；RQ6通过折级配对效应、物体级Bootstrap、物体聚类GEE和逐一删除物体分析回答。
 
 六个问题形成递进关系。RQ1若不成立，后续元学习比较没有有效任务基础；RQ2用于检验主要方法相对普通迁移是否有增益；RQ3解释增益成立的前提；RQ4检查模型是否真正利用分布式触觉结构；RQ5检验更复杂的动态模型是否必要；RQ6约束对效应稳定性和外推范围的解释。本文允许部分研究问题得到否定结果，因为研究目标是形成与数据证据相匹配的结论，而不是要求所有新增模块都改善性能。
 
 \section{主要方法总体比较}
 
-表\ref{tab:main}汇总最终方法。监督Prototype在1-shot和2-shot上分别达到56.07\%和64.12\%，MetaBaseline在5-shot上达到最高的72.47\%。Pretrain-Reptile的绝对准确率为54.47\%、61.22\%和66.49\%，在1-shot上与MetaBaseline接近，但在2-shot和5-shot上低于Prototype类方法。
+表\ref{tab:main}汇总最终方法。监督Prototype在1-shot和2-shot上分别达到56.07\%和64.12\%，MetaBaseline在5-shot上达到最高的72.47\%。query级完整复评中，Pretrain-Reptile的绝对准确率为54.43\%、61.24\%和66.47\%，在1-shot上与MetaBaseline接近，但在2-shot和5-shot上低于Prototype类方法。
 
 \begin{table}[H]
   \centering
@@ -747,9 +769,9 @@ RQ1通过样本质量评估和物理物体折完整性验证回答；RQ2通过Pr
     等更新量监督表征+Prototype & \textbf{56.07\%} & \textbf{64.12\%} & 71.34\%\\
     MetaBaseline+Prototype & 54.27\% & 63.65\% & \textbf{72.47\%}\\
     普通监督预训练+微调 & 49.39\% & 53.72\% & 56.65\%\\
-    等梯度步数监督训练+微调 & 47.70\% & 53.02\% & 55.58\%\\
+    等梯度步数监督训练+微调 & 47.57\% & 53.34\% & 55.91\%\\
     从零Reptile+微调 & 29.66\% & 30.29\% & 30.30\%\\
-    \textbf{Pretrain-Reptile+微调} & \textbf{54.47\%} & \textbf{61.22\%} & \textbf{66.49\%}\\
+    \textbf{Pretrain-Reptile+微调} & \textbf{54.43\%} & \textbf{61.24\%} & \textbf{66.47\%}\\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -758,7 +780,7 @@ RQ1通过样本质量评估和物理物体折完整性验证回答；RQ2通过Pr
 
 \subsection{不同shot下的变化}
 
-所有较强方法都随shot增加而提高，说明新增support轨迹提供了有用的物体信息，而不是只增加冗余样本。监督Prototype从1-shot的56.07\%提高到5-shot的71.34\%，MetaBaseline从54.27\%提高到72.47\%，Pretrain-Reptile从54.47\%提高到66.49\%。这一趋势符合少样本任务预期：更多轨迹能够覆盖不同接触状态，减少单次交互偶然性。
+所有较强方法都随shot增加而提高，说明新增support轨迹提供了有用的物体信息，而不是只增加冗余样本。监督Prototype从1-shot的56.07\%提高到5-shot的71.34\%，MetaBaseline从54.27\%提高到72.47\%，Pretrain-Reptile从54.43\%提高到66.47\%。这一趋势符合少样本任务预期：更多轨迹能够覆盖不同接触状态，减少单次交互偶然性。
 
 1-shot条件下，Pretrain-Reptile略高于MetaBaseline但低于监督Prototype。只有一条support轨迹时，5步参数更新容易受个别受力模式影响，而Prototype只把该轨迹作为类中心，决策过程更稳定。5-shot条件下，MetaBaseline取得最高绝对准确率，说明当类中心由多条轨迹估计时，episode式度量表征可以充分利用触觉结构。Pretrain-Reptile虽未达到最高值，但相对自身监督微调对照的优势反而扩大，表明更多support提高了梯度更新方向的可靠性。
 
@@ -770,14 +792,14 @@ RQ1通过样本质量评估和物理物体折完整性验证回答；RQ2通过Pr
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth]{figures/main_method_comparison.png}
+  \includegraphics[width=\textwidth]{figures/main_method_comparison_query_level.png}
   \caption{不同少样本适应方法的总体准确率}
   \label{fig:mainbar}
 \end{figure}
 
 \section{Pretrain-Reptile的参数级适应收益}
 
-表\ref{tab:reptilegain}给出Pretrain-Reptile相对等梯度步数监督微调的配对差异。1-shot、2-shot和5-shot的平均差分别为6.77、8.20和10.90个百分点，描述性折级区间均未跨越0，且5个折的差值方向一致。在当前固定实验条件下，这些结果不支持把全部差异简单归结为Reptile经历了更多参数更新；但由于训练组织方式仍有差别，该比较不能视为对算法机制的严格因果识别。
+表\ref{tab:reptilegain}给出Pretrain-Reptile相对等梯度步数监督微调的配对差异。1-shot、2-shot和5-shot的平均差分别为6.87、7.90和10.56个百分点，描述性折级区间均未跨越0，且5个折的差值方向一致。在当前固定实验条件下，这些结果不支持把全部差异简单归结为Reptile经历了更多参数更新；但由于训练组织方式仍有差别，该比较不能视为对算法机制的严格因果识别。
 
 \begin{table}[H]
   \centering
@@ -787,33 +809,88 @@ RQ1通过样本质量评估和物理物体折完整性验证回答；RQ2通过Pr
     \toprule
     设置 & 平均差值（百分点） & 描述性折级95\%区间 & 提升折数\\
     \midrule
-    1-shot & +6.77 & [5.72, 7.70] & 5/5\\
-    2-shot & +8.20 & [7.18, 9.55] & 5/5\\
-    5-shot & +10.90 & [9.09, 13.18] & 5/5\\
+    1-shot & +6.87 & [5.85, 7.89] & 5/5\\
+    2-shot & +7.90 & [6.66, 9.19] & 5/5\\
+    5-shot & +10.56 & [8.05, 13.04] & 5/5\\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.82\textwidth]{figures/reptile_gain_with_ci.png}
+  \includegraphics[width=0.82\textwidth]{figures/reptile_gain_query_level.png}
   \caption{Pretrain-Reptile相对等更新量监督微调的准确率差（误差线为描述性折级区间的近似半宽）}
   \label{fig:reptilegain}
 \end{figure}
 
-从零Reptile适应前准确率约为20\%，经过5步更新后提高到约30\%，说明算法确实学习到一定的更新倾向，但其表征不足以支持可靠的新物体区分。加入监督初始化后，适应后性能跃升至54.47\%--66.49\%。因此，本文的有效方法应被表述为“监督预训练基础上的Reptile”，而不是“从零Reptile”。
+从零Reptile适应前准确率约为20\%，经过5步更新后提高到约30\%，说明算法确实学习到一定的更新倾向，但其表征不足以支持可靠的新物体区分。加入监督初始化后，适应后性能跃升至54.43\%--66.47\%。因此，本文的有效方法应被表述为“监督预训练基础上的Reptile”，而不是“从零Reptile”。
 
 \subsection{与普通监督微调的比较}
 
-普通监督预训练加微调分别得到49.39\%、53.72\%和56.65\%。Pretrain-Reptile比其高5.08、7.50和9.84个百分点。由于两者测试时都执行5步support更新，差异表明在已知物体上按任务组织训练，能够使初始化更适合新episode中的局部更新。
+普通监督预训练加微调分别得到49.39\%、53.72\%和56.65\%。以query级复评的Pretrain-Reptile结果计算，两者相差5.04、7.52和9.82个百分点。由于两者测试时都执行5步support更新，该差异与在已知物体上按任务组织训练能够改善新episode局部更新的解释一致。
 
-更严格的等更新量监督控制得到47.70\%、53.02\%和55.58\%。它没有因为额外5,000步监督训练而超过普通预训练，提示继续优化已知物体全局分类目标可能使表示更专门化于训练标签，未必改善新类快速重构。Reptile同样执行5,000个内层步骤，但每组步骤围绕一个5-way小任务，训练方向更接近元测试使用方式。
+更严格的等更新量监督控制在query级复评中得到47.57\%、53.34\%和55.91\%。它没有因为额外5,000步监督训练而稳定超过普通预训练，提示继续优化已知物体全局分类目标未必改善新类快速重构。Reptile同样执行5,000个内层步骤，但每组步骤围绕一个5-way小任务，训练方向更接近元测试使用方式。
 
 \subsection{收益随shot增长的解释}
 
-相对等更新量监督微调，Reptile优势从1-shot的6.77个百分点增至5-shot的10.90个百分点。该现象并不意味着元学习只在样本更多时有效，而是说明当前参数更新依赖support梯度稳定性。1-shot中每类单条轨迹可能包含特殊接触姿态，连续5步更新容易过拟合；5-shot将多个交互共同纳入损失，使梯度更接近物体类别的平均方向，元初始化的可适应性因此更充分地体现。
+相对等更新量监督微调，Reptile优势从1-shot的6.87个百分点增至5-shot的10.56个百分点。该现象并不意味着元学习只在样本更多时有效，而是说明当前参数更新可能依赖support信息的稳定性。1-shot中每类单条轨迹可能包含特殊接触姿态，连续5步更新容易过拟合；5-shot将多个交互共同纳入损失，使更新方向可能更接近物体类别的平均方向。
 
 该解释仍属于基于结果的机制推断，而不是直接测量到的因果过程。更严格的验证可以分析不同support重采样下的梯度夹角、参数移动距离和类内embedding方差。本文将这些内容列为后续工作，不用未经测量的机制描述替代实验结论。
+
+\section{层级效应与稳健性分析}
+
+为避免只依赖5个外层折，本文从核心比较中保存每条query的预测结果。两种方法、3种shot、5个物体折、3次独立训练、每种组合100个episode且每个episode含25条query，共形成$2\times3\times5\times3\times100\times25=225{,}000$条二项预测记录。所有记录均保留物理物体、episode、具体query轨迹和训练重复标识，从而能够在不破坏配对关系的条件下改变统计汇总单位。
+
+表\ref{tab:statsensitivity}比较三种主要统计口径。折等权Bootstrap延续前述五折分析；物体等权Bootstrap先在33个物体内聚合再整群重采样；GEE则直接对query是否正确建模，并以物理物体聚类计算稳健协方差。三种口径在所有shot下均得到正差异，点估计相差不超过0.10个百分点，说明结论并不依赖折等权或物体等权的选择。物体等权结果下，1/2/5-shot的平均差分别为6.91、7.99和10.62个百分点，区间均未跨越0。
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{不同统计口径下Pretrain-Reptile相对等更新量监督微调的准确率差}
+  \label{tab:statsensitivity}
+  \begin{tabular}{lccc}
+    \toprule
+    统计口径 & 1-shot & 2-shot & 5-shot\\
+    \midrule
+    折等权Bootstrap & 6.87 [5.85, 7.89] & 7.90 [6.66, 9.19] & 10.56 [8.05, 13.04]\\
+    物体等权Bootstrap & 6.91 [5.02, 8.85] & 7.99 [6.11, 10.00] & 10.62 [7.51, 13.68]\\
+    物体聚类GEE & 6.87 [4.91, 8.82] & 7.90 [5.93, 9.86] & 10.56 [7.45, 13.68]\\
+    \bottomrule
+  \end{tabular}
+  \par\vspace{0.3em}
+  \footnotesize 注：数值为百分点，方括号为相应方法的描述性95\%区间。
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/statistical_sensitivity_analysis.png}
+  \caption{折等权、物体等权与物体聚类GEE下的主要方法效应}
+  \label{fig:statsensitivity}
+\end{figure}
+
+物体层面的方向并非完全一致，但总体较稳定：1-shot、2-shot和5-shot分别有30/33、32/33和29/33个物体的配对差为正。逐一删除任一物体后重新计算物体等权均值，三种shot的估计范围分别为6.49--7.26、7.60--8.25和9.95--11.28个百分点，始终保持正值。因此，平均收益不是由某一个异常容易或困难的物体单独造成；同时，少数物体出现负差也说明元学习并非对每个对象都占优。
+
+GEE将1-shot下Pretrain-Reptile相对监督对照的优势估计为优势比1.32，物体聚类区间为[1.22, 1.42]。相对1-shot，2-shot的方法--shot交互优势比为1.05 [0.98, 1.13]，方向为正但区间包含1；5-shot交互优势比为1.19 [1.04, 1.36]。这表明Reptile在5-shot下的相对优势增大具有一定统计支持，而2-shot相对1-shot的增幅仍不确定，不能仅根据三个均值宣称单调交互效应。
+
+\subsection{shot增加的边际收益}
+
+表\ref{tab:shotmarginal}给出以物体为整群的配对Bootstrap结果。强监督对照从1-shot增加到2-shot平均提高5.80个百分点，但从2-shot增加到5-shot仅再提高2.51个百分点；Pretrain-Reptile对应提高6.89和5.14个百分点。两种方法均能从更多support中获益，但监督对照呈现更明显的边际收益递减，而Reptile在2-shot之后仍能较充分地利用新增轨迹。这是关于固定1、2、5三个采样水平的经验比较，不应外推为连续shot函数。
+
+\begin{table}[H]
+  \centering
+  \caption{增加support轨迹的物体级边际准确率收益}
+  \label{tab:shotmarginal}
+  \begin{tabular}{lcc}
+    \toprule
+    方法 & 1-shot到2-shot & 2-shot到5-shot\\
+    \midrule
+    等更新量监督微调 & 5.80 [4.44, 7.15] & 2.51 [0.97, 4.01]\\
+    Pretrain-Reptile & 6.89 [4.86, 8.82] & 5.14 [3.01, 7.20]\\
+    \bottomrule
+  \end{tabular}
+  \par\vspace{0.3em}
+  \footnotesize 注：数值为物体等权平均准确率变化（百分点）及物体级Bootstrap描述性95\%区间。
+\end{table}
 
 \section{触觉空间结构消融}
 
@@ -927,7 +1004,7 @@ HAS来自单一机器人平台、固定传感配置和特定交互流程。模�
 
 \subsection{统计结论有效性}
 
-五折区间只基于5个折，重采样单位很少。虽然每折包含多个物体和大量episode，但物体之间的异质性才是主要泛化来源。本文同时报告平均差值、描述性区间和提升折数，并避免把episode级标准误作为主不确定性。交叉验证折之间因训练集重叠而相关，也不存在普遍适用的无偏方差估计量\cite{bengio2004}，所以区间未跨0不能等同于常规独立样本假设下的显著性检验。更理想的做法是扩大物体数量，以物体为单位建立层级逻辑回归或广义线性混合模型\cite{gelman2007}，并预留完全独立的最终测试对象。
+五折区间只基于5个折，重采样单位很少。为减弱这一限制，本文补充了33个物体的整群Bootstrap、物体聚类GEE，并检查逐一删除单个物体后的结果。三种正式分析口径均得到相同效应方向，但这并没有创造新的独立物体：33个对象仍来自同一机器人平台和采集流程，且交叉验证训练集相互重叠。探索性的随机截距二项混合模型未达到预设收敛标准，因此未用其系数或区间支持结论；这一失败也说明在独立物体有限、交叉随机效应较多时，增加模型复杂度并不自动提高推断可信度。由于不存在普遍适用的无偏交叉验证方差估计量\cite{bengio2004}，本文仍将区间解释为当前对象集合上的不确定性描述，而不是无限总体上的确定性结论。未来应扩大独立物体数量并预留完全独立的最终测试对象。
 
 多项方法和shot比较也会增加偶然发现概率。本文不对每个表格单元进行独立显著性检验，而是预先把Pretrain-Reptile与等更新量监督微调的三个shot配对差设为核心结果；其他比较用于机制解释。这种以效应量和预定比较为中心的表述也符合多算法评价应避免逐格显著性检验的原则\cite{demsar2006}。未来若开展正式假设检验，应在实验前固定主要终点并考虑多重比较校正。
 
@@ -941,7 +1018,7 @@ HAS来自单一机器人平台、固定传感配置和特定交互流程。模�
 
 \section{本章小结}
 
-实验回答了本文研究问题：HAS数据能够构造物体级未见任务；从零Reptile不足以支持可靠适应；监督预训练后的Reptile稳定优于普通和等更新量监督微调；44通道空间结构对性能至关重要；当前时序模型尚未超过统计表示。结论支持将Pretrain-Reptile作为参数级少样本适应主方法，同时保留Prototype作为强性能参照。
+实验回答了本文研究问题：HAS数据能够构造物体级未见任务；从零Reptile不足以支持可靠适应；监督预训练后的Reptile在折等权、物体等权和物体聚类GEE三种统计口径下均优于等更新量监督微调；44通道空间结构对性能具有重要预测价值；当前时序模型尚未超过统计表示。结论支持将Pretrain-Reptile作为参数级少样本适应主方法，同时保留Prototype作为强性能参照。
 
 %==================== 第六章 ====================
 \chapter{结论与展望}
@@ -954,7 +1031,8 @@ HAS来自单一机器人平台、固定传感配置和特定交互流程。模�
   \item 触觉数据的episode构造必须以物理物体为隔离单位。将重量变体归并后，33个物体均具有足够轨迹支持1/2/5-shot任务。
   \item 在当前数据与模型条件下，触觉空间结构与预测性能密切相关。完整44通道相对空间池化带来18.77--26.86个百分点提升，说明局部受力分布包含整体压力之外的判别信息。
   \item 从零元学习不适合当前任务规模。Reptile从零训练后仅约30\%，而监督预训练后的准确率明显更高。
-  \item Pretrain-Reptile能够学习可快速更新的参数初始化。相对等梯度步数监督微调，其在1/2/5-shot下分别提高6.77、8.20和10.90个百分点，并在全部物体折上提升。
+  \item Pretrain-Reptile能够学习可快速更新的参数初始化。相对等梯度步数监督微调，其在1/2/5-shot下分别提高6.87、7.90和10.56个百分点，并在全部物体折上提升。
+  \item 方法效应对统计口径具有稳健性。物体等权Bootstrap、物体聚类GEE与折等权结果方向一致，且逐一删除任一物体后平均差仍为正；但少数物体未受益，说明平均效果不能代表所有对象。
   \item 参数级与度量式适应具有互补优势。Prototype方法在部分设置下绝对准确率更高，而Reptile更直接体现support驱动的模型参数变化。
 \end{enumerate}
 
@@ -968,7 +1046,7 @@ HAS来自单一机器人平台、固定传感配置和特定交互流程。模�
 
 从方法层面看，本文最重要的认识不是“Reptile一定优于其他算法”，而是“元学习依赖表征基础与任务构造”。从零Reptile只达到约30\%，说明有限物体任务难以同时支撑底层触觉表征和快速更新规则；加入监督预训练后，Reptile相对匹配更新量的监督初始化获得稳定提升。与此同时，Prototype方法保持较高绝对性能，提醒研究者不要为了元学习立意而忽略简单可靠的方案。
 
-从数据层面看，物理物体身份比标签字符串更重要。若把同一物体的重量变体分到不同折，模型可能利用已经见过的几何和接触模式，导致“未见物体”名不副实。类似地，把连续帧当成大量独立样本会夸大数据规模，把重复episode当成独立任务会夸大统计把握度。本文通过轨迹级样本、物体级划分和折级区间，尽可能使模型结论与真实独立单位一致。
+从数据层面看，物理物体身份比标签字符串更重要。若把同一物体的重量变体分到不同折，模型可能利用已经见过的几何和接触模式，导致“未见物体”名不副实。类似地，把连续帧当成大量独立样本会夸大数据规模，把重复episode当成独立任务会夸大统计把握度。本文通过轨迹级样本、物体级划分、物体整群Bootstrap、相关二项模型和层级敏感性分析，尽可能使模型结论与真实独立单位一致。
 
 \section{实践启示}
 
@@ -1152,6 +1230,16 @@ Journal of Machine Learning Research, 2004, 5: 1089--1105.
 Dem\v{s}ar J.
 Statistical Comparisons of Classifiers over Multiple Data Sets[J].
 Journal of Machine Learning Research, 2006, 7: 1--30.
+
+\bibitem{liang1986}
+Liang K Y, Zeger S L.
+Longitudinal Data Analysis Using Generalized Linear Models[J].
+Biometrika, 1986, 73(1): 13--22. DOI: 10.1093/biomet/73.1.13.
+
+\bibitem{breslow1993}
+Breslow N E, Clayton D G.
+Approximate Inference in Generalized Linear Mixed Models[J].
+Journal of the American Statistical Association, 1993, 88(421): 9--25. DOI: 10.1080/01621459.1993.10594284.
 
 \end{thebibliography}
 
